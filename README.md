@@ -11,6 +11,7 @@ Soil Mates is a full-stack React and TypeScript app for India's agricultural com
 - **Voice and languages**: English and Hindi support, speech synthesis, and voice-assisted access.
 - **Biometric unlock**: Fingerprint and Face ID support on compatible devices.
 - **PWA and Android**: Installable web app, Capacitor Android wrapper, and Gradle build scripts.
+- **Cross-platform mobile**: Android builds are included; iOS setup, phone compatibility, and release testing steps are in [MOBILE_RELEASE_GUIDE.md](./MOBILE_RELEASE_GUIDE.md).
 
 ## 🖼️ App previews
 
