@@ -163,6 +163,13 @@ class ApiClient {
     return this.request('/api/auth/me', { method: 'GET' });
   }
 
+  async googleLogin(data: { email: string; name: string; googleId?: string; role?: string }) {
+    return this.request('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  }
+
   // PRODUCTS
   async getProducts(params: {
     search?: string;

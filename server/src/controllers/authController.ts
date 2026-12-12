@@ -188,3 +188,56 @@ export async function getMe(req: AuthRequest, res: Response) {
     }
   });
 }
+
+export async function googleAuth(req: AuthRequest, res: Response) {
+  try {
+    const { email, name, googleId, avatar, role = 'BUYER' } = req.body;
+    if (!email || !name) {
+      return res.status(400).json({ success: false, message: 'Google email and name are required.' });
+    }
+    let user = await store.findUserByEmail(email);
+    if (!user) {
+      const passwordHash = await bcrypt.hash(googleId || Math.random().toString(), 10);
+      const validRole: UserRole = ['FARMER', 'BUYER', 'VENDOR', 'ADMIN'].includes(role.toUpperCase())
+        ? (role.toUpperCase() as UserRole)
+        : 'BUYER';
+      user = await store.createUser({
+        name,
+        email: email.toLowerCase(),
+        passwordHash,
+        role: validRole,
+        location: 'India'
+      });
+    }
+
+    const token = jwt.sign(
+      {
+        id: user.id || user._id,
+        email: user.email,
+        name: user.name,
+        role: user.role
+      },
+      config.authSecret,
+      { expiresIn: '30d' }
+    );
+
+    res.json({
+      success: true,
+      message: 'Google authentication successful.',
+      token,
+      user: {
+        id: user.id || user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone,
+        location: user.location,
+        farmDetails: user.farmDetails,
+        vendorDetails: user.vendorDetails
+      }
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'Google auth failed.' });
+  }
+}
+

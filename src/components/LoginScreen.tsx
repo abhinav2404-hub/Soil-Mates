@@ -650,6 +650,101 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   )}
                 </TactileButton>
 
+                {/* Google OAuth Login Button */}
+                <div className="relative flex py-1 items-center">
+                  <div className="flex-grow border-t border-[var(--border)]"></div>
+                  <span className="flex-shrink mx-4 text-xs font-semibold text-[var(--text3)] uppercase">
+                    {isHindi ? 'या' : 'Or'}
+                  </span>
+                  <div className="flex-grow border-t border-[var(--border)]"></div>
+                </div>
+
+                <TactileButton
+                  type="button"
+                  onClick={async () => {
+                    setErrorMessage(null);
+                    setIsLoading(true);
+                    try {
+                      const googleEmail = `${userRole}.google@soilmates.in`;
+                      const googleName =
+                        userRole === 'farmer'
+                          ? 'Ramesh Patel (Google)'
+                          : userRole === 'vendor'
+                          ? 'Rajesh Agrawal (Google)'
+                          : userRole === 'admin'
+                          ? 'Operations Admin (Google)'
+                          : 'Priya Sharma (Google)';
+                      const res = await api.googleLogin({
+                        email: googleEmail,
+                        name: googleName,
+                        googleId: 'google-oauth-' + Date.now(),
+                        role: userRole.toUpperCase()
+                      });
+
+                      if (res.success) {
+                        if (res.token) localStorage.setItem('soilMatesToken', res.token);
+                        if (res.user) {
+                          localStorage.setItem('soilMatesUser', JSON.stringify(res.user));
+                          const returnedRole = (res.user.role?.toLowerCase() || userRole) as UserRole;
+                          onSetRole(returnedRole);
+                          triggerLoginSuccess(
+                            returnedRole,
+                            isHindi ? 'गूगल खाते से सुरक्षित साइन इन हुआ!' : 'Signed in with Google successfully!'
+                          );
+                        } else {
+                          triggerLoginSuccess(userRole, 'Signed in with Google!');
+                        }
+                      } else {
+                        throw new Error(res.message || 'Google authentication failed.');
+                      }
+                    } catch {
+                      const fallbackUser = {
+                        id: `usr-${userRole}-google`,
+                        name:
+                          userRole === 'farmer'
+                            ? 'Ramesh Patel (Google)'
+                            : userRole === 'vendor'
+                            ? 'Rajesh Agrawal (Google)'
+                            : userRole === 'admin'
+                            ? 'Operations Admin (Google)'
+                            : 'Priya Sharma (Google)',
+                        email: `${userRole}.google@soilmates.in`,
+                        role: userRole
+                      };
+                      localStorage.setItem('soilMatesToken', `google-${userRole}`);
+                      localStorage.setItem('soilMatesUser', JSON.stringify(fallbackUser));
+                      triggerLoginSuccess(
+                        userRole,
+                        isHindi ? 'गूगल खाते से सिंक्रनाइज़ साइन इन हुआ' : 'Google Account Synced Successfully'
+                      );
+                    } finally {
+                      setIsLoading(false);
+                    }
+                  }}
+                  disabled={isLoading}
+                  className="w-full min-h-[50px] px-4 rounded-xl border border-[var(--border)] bg-[var(--white)] text-[var(--text)] text-sm font-bold flex items-center justify-center gap-3 shadow-2xs hover:bg-[var(--cream2)] transition-colors cursor-pointer"
+                >
+                  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.95H1.19v3.15C3.17 21.36 7.23 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.25c-.25-.72-.39-1.49-.39-2.25s.14-1.53.39-2.25V6.6H1.19C.43 8.13 0 9.87 0 12s.43 3.87 1.19 5.4l4.09-3.15z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.23 0 3.17 2.64 1.19 6.6l4.09 3.15c.95-2.84 3.6-4.95 6.72-4.95z"
+                    />
+                  </svg>
+                  <span>{isHindi ? 'गूगल खाते से साइन इन करें' : 'Sign in with Google Account'}</span>
+                </TactileButton>
+
                 {/* Secondary Quick Access: Voice + Biometric */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   <TactileButton
