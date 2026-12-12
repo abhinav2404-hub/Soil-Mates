@@ -1,181 +1,143 @@
-# 🌱 Soil Mates - Agricultural Marketplace & AI Crop Doctor
+<div align="center">
 
-Soil Mates is a full-stack React and TypeScript app for India's agricultural community, built with Vite, Express, MongoDB, and Capacitor for Android. It brings together AI-assisted crop diagnosis, mandi price trends and alerts, farmer/buyer/vendor experiences, voice access in English and Hindi, biometric unlock, and Android APK build tools.
+# 🌱 Soil Mates
+
+### Better crop decisions. Clearer market choices. Stronger farm-to-buyer connections.
+
+A mobile-first agriculture platform concept for farmers, buyers, and agri-vendors in India.
+
+[Explore the app](#-what-soil-mates-does) · [Run locally](#-get-started) · [Mobile setup](./MOBILE_RELEASE_GUIDE.md) · [API reference](./API.md)
+
+<br />
+
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
+![Capacitor](https://img.shields.io/badge/Capacitor-8-119eff?logo=capacitor&logoColor=white)
+
+</div>
+
 ---
 
-## 📱 Features
+## 📱 Preview
 
-- **Role-based entry**: Farmer, buyer, and shop/trader sign-in and account creation flows.
-- **AI Crop Doctor**: Gemini-assisted leaf disease diagnosis with a diagnosis history.
-- **Mandi market trends**: Interactive seven-day commodity price charts and profile alerts for price changes.
-- **Voice and languages**: English and Hindi support, speech synthesis, and voice-assisted access.
-- **Biometric unlock**: Fingerprint and Face ID support on compatible devices.
-- **PWA and Android**: Installable web app, Capacitor Android wrapper, and Gradle build scripts.
-- **Cross-platform mobile**: Android builds are included; iOS setup, phone compatibility, and release testing steps are in [MOBILE_RELEASE_GUIDE.md](./MOBILE_RELEASE_GUIDE.md).
+The images below are UI illustrations to introduce the product experience. They may differ from the current app screens.
 
-## 🖼️ App previews
+<div align="center">
+  <img src="./assets/screenshots/sign-in-preview.svg" alt="Illustration of the Soil Mates sign-in experience" width="48%" />
+  <img src="./assets/screenshots/crop-doctor-preview.svg" alt="Illustration of the Soil Mates crop diagnosis experience" width="48%" />
+</div>
 
-These preview illustrations show the sign-in flow and Crop Doctor workflow. They are UI previews; the final screens may vary by device and app version.
+## 🌾 What Soil Mates does
 
-| Sign-in | Crop Doctor |
+Soil Mates brings crop-care guidance, mandi price trends, produce listings, and order visibility into one place. It is built with React and TypeScript, with an Express API and a Capacitor Android app.
+
+| For | What it helps with |
 | --- | --- |
-| ![Soil Mates sign-in screen preview](./assets/screenshots/sign-in-preview.svg) | ![Soil Mates Crop Doctor workflow preview](./assets/screenshots/crop-doctor-preview.svg) |
+| **Farmers** | Explore crop-care guidance, compare sample mandi trends, and create produce listings. |
+| **Buyers** | Browse produce, review seller and batch details, and follow order progress. |
+| **Agri-vendors** | Explore bulk procurement and inventory workflows. |
 
-## 🌾 Project Impact & Market Insights
+### Key features
 
-Soil Mates is designed to make crop-care guidance, market information, direct selling, and produce traceability easier to access in one place. The dashboard below shows how those tools may support farmers and buyers.
+- **AI Crop Doctor** — Gemini-assisted crop diagnosis and treatment guidance when the server is configured with an API key.
+- **Mandi price trends** — Interactive charts compare a crop's sample history with a reference average.
+- **Marketplace** — Farmer, buyer, and vendor experiences for browsing and listing produce.
+- **Traceability and order flow** — Batch information and delivery progress help users follow a produce journey.
+- **Voice and language options** — Language selection and voice-assisted features support different ways of interacting.
+- **Mobile access** — Installable web app (PWA) and a Capacitor Android project; see [mobile setup and compatibility](./MOBILE_RELEASE_GUIDE.md).
+- **Biometric sign-in** — Available on compatible devices when the device and native plugin are configured.
 
-![Animated Soil Mates impact dashboard showing a sample mandi price line chart, four project capability areas, and an intended farmer-to-market pathway](./assets/impact/soil-mates-impact.svg)
+## 📊 Project impact and market insights
 
-**How to read the dashboard:** The line chart uses seeded demo wheat prices from the app and is not a live market feed. The capability wheel and pathway describe intended support from project features; they are not measured social or economic outcomes. Soil Mates does not currently collect verified farmer income, crop-loss reduction, or adoption metrics.
+![Animated Soil Mates impact dashboard with a sample mandi-price line chart, project capability wheel, and intended farmer-to-market pathway](./assets/impact/soil-mates-impact.svg)
 
-- **Crop care:** AI-assisted diagnosis can help farmers explore possible crop issues and treatment guidance sooner.
-- **Price clarity:** Mandi trend comparisons can help users review recent rates before making a selling decision.
-- **Market access:** Marketplace features bring farmer listings and buyers together, including bulk procurement flows.
-- **Trust and visibility:** Produce batch and delivery details support traceability across the supply journey.
+The dashboard connects product features to the problems they are intended to help with. **It does not report measured farmer or economic impact.** Mandi values in the app and dashboard are seeded sample data, not live market quotes. Verify prices with an official mandi source before making a transaction.
 
----
+## 🧰 Built with
 
-## 🛠️ System Prerequisites & Setup Guide
+- **Web app:** React 19, TypeScript, Vite, Tailwind CSS
+- **API:** Node.js, Express, MongoDB/Mongoose
+- **AI:** Google Gemini SDK on the server
+- **Mobile:** Capacitor 8 and Android
+- **Charts and motion:** Recharts and Framer Motion
 
-To successfully build and run Soil Mates for Android, you need to install and configure the following developer tools:
+## 🚀 Get started
 
-### 1. Node.js & npm
-- Download and install **Node.js LTS (v18 or v20+)** from [nodejs.org](https://nodejs.org/).
-- Verify installation:
-  ```bash
-  node -v
-  npm -v
-  ```
+### Requirements
 
-### 2. Java Development Kit (JDK 17 or 21)
-- Download and install **JDK 17 or JDK 21** (e.g., Eclipse Temurin or Azul Zulu) from [Adoptium](https://adoptium.net/).
-- Set up the `JAVA_HOME` environment variable:
-  - **Windows**: Add `JAVA_HOME` pointing to your JDK installation path (e.g., `C:\Program Files\Eclipse Adoptium\jdk-17...`) and add `%JAVA_HOME%\bin` to your System `PATH`.
-  - **macOS / Linux**: Export `JAVA_HOME` in your `~/.bashrc` or `~/.zshrc`:
-    ```bash
-    export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home
-    export PATH=$PATH:$JAVA_HOME/bin
-    ```
+- Node.js 22 or newer for the current Capacitor 8 toolchain
+- npm
+- MongoDB for persistent database usage (or use the project's configured development fallback)
 
-### 3. Android Studio & Android SDK
-- Download and install **Android Studio** from [developer.android.com](https://developer.android.com/studio).
-- During setup, ensure you install:
-  - **Android SDK**
-  - **Android SDK Platform-Tools**
-  - **Android SDK Build-Tools**
-- Set up the `ANDROID_HOME` environment variable:
-  - **Windows**: `C:\Users\<YourUsername>\AppData\Local\Android\Sdk`
-  - **macOS**: `/Users/<YourUsername>/Library/Android/sdk`
-  - **Linux**: `/home/<YourUsername>/Android/Sdk`
-  - Add `platform-tools` and `tools` to your system `PATH`.
+### 1. Get the code
 
----
-
-## ⚙️ Environment Variables (`.env.example`)
-
-Create a `.env` file in the project root based on `.env.example`:
-
-```env
-# Backend Server & Database
-PORT=4000
-MONGO_URI=mongodb://localhost:27017/soil-mates
-JWT_SECRET=your_super_secret_jwt_key_here
-ADMIN_API_KEY=your_admin_api_key_here
-
-# Google Gemini AI (Server-side only - never expose in frontend)
-GEMINI_API_KEY=your_gemini_api_key_here
-
-# Frontend Public API URL
-VITE_API_BASE_URL=http://localhost:4000
+```bash
+git clone https://github.com/abhinav2404-hub/Soil-Mates.git
+cd Soil-Mates
+npm install
 ```
 
----
+### 2. Configure environment
 
-## 🚀 Quick Start & Development
+Copy `.env.example` to `.env` and fill in the values required by the services you plan to use. At minimum, configure your database and authentication settings for a persistent deployment. Add `GEMINI_API_KEY` on the **server only** to enable Gemini-backed diagnosis.
 
-1. **Install Dependencies**:
-   ```bash
-   npm install
-   ```
+Do not commit `.env`, API keys, database credentials, or production secrets. Keep any `VITE_*` values safe to expose in browser code.
 
-2. **Run Web Development Server**:
-   ```bash
-   npm run dev
-   ```
+### 3. Start the app
 
-3. **Build Web App**:
-   ```bash
-   npm run build
-   ```
+```bash
+npm run dev
+```
 
----
+The development server uses port `3000` by default. Open [http://localhost:3000](http://localhost:3000).
 
-## 🤖 Building the Android APK
+### 4. Build and check
 
-For detailed environment variable configurations (`JAVA_HOME`, `ANDROID_HOME`), VS Code path resolution, and troubleshooting, see **[BUILD_GUIDE.md](./BUILD_GUIDE.md)**.
+```bash
+npm run build
+npm run typecheck
+npm test
+```
 
-### Automatic APK Build Scripts
-- **Full Standalone Package**:
-  ```bash
-  npm run build:apk
-  ```
-  This creates an installable APK locally; generated APK files are not tracked in this repository.
+## 📲 Mobile and browser versions
 
-- **Gradle Release APK (`assembleRelease`)**:
-  ```bash
-  npm run build:apk:release
-  ```
-  * *Output*: `android/app/build/outputs/apk/release/app-release.apk` (or `app-release-unsigned.apk`)
+- **Android:** The Capacitor Android project is included. Build and sync it with `npm run build`, `npx cap sync android`, then open it using `npx cap open android`.
+- **iPhone and iPad:** The iOS Capacitor package and native project have not yet been added. iOS builds require macOS and Xcode; follow the [mobile release guide](./MOBILE_RELEASE_GUIDE.md) before starting iOS setup.
+- **Mobile browser:** The PWA can be installed from a supported mobile browser when served over HTTPS. Browser support for camera, biometrics, background work, and notifications varies by platform.
 
-- **Gradle Debug APK (`assembleDebug`)**:
-  ```bash
-  npm run build:apk:debug
-  ```
-  * *Output*: `android/app/build/outputs/apk/debug/app-debug.apk`
+The project currently uses Capacitor 8, whose documented minimum OS support is Android 7 (API 24) and iOS 15. See the [mobile compatibility guide](./MOBILE_RELEASE_GUIDE.md) for required build tools and device testing steps.
 
----
+## 🔐 Security and responsible use
 
-### Manual Gradle Build Instructions (Windows / macOS / Linux)
+- Keep Gemini and database credentials on the server; never embed them in a mobile or web bundle.
+- Use HTTPS for production API traffic. A phone's `localhost` refers to the phone, not your development computer.
+- Crop-care output is AI-assisted information, not a guaranteed diagnosis or a replacement for local agronomist advice.
+- Request camera, microphone, location, and biometric permissions only when needed and explain their purpose.
 
-1. **Build Web App & Synchronize Capacitor**:
-   ```bash
-   npm run build
-   npx cap sync android
-   ```
-
-2. **Navigate to the Android Folder**:
-   ```bash
-   cd android
-   ```
-
-3. **Generate Release APK (`gradlew assembleRelease`)**:
-   - **Windows**: `gradlew.bat assembleRelease`
-   - **macOS / Linux**: `./gradlew assembleRelease`
-   * *Output*: `android/app/build/outputs/apk/release/app-release.apk`
-
-4. **Generate Debug APK (`gradlew assembleDebug`)**:
-   - **Windows**: `gradlew.bat assembleDebug`
-   - **macOS / Linux**: `./gradlew assembleDebug`
-   * *Output*: `android/app/build/outputs/apk/debug/app-debug.apk`
-
----
-
-## 📂 Project Structure
+## 🗂️ Project layout
 
 ```text
-src/
-  components/    # React UI components (Login, HomeScreen, MarketPriceTrend, etc.)
-  services/      # API client & biometric auth services
-  types.ts       # TypeScript interfaces & types
-  App.tsx        # Main application router with Framer Motion transitions
-
-server/
-  src/
-    config/      # Database configuration
-    models/      # Mongoose schemas (User, Product, Order, Diagnosis, etc.)
-    routes/      # Express API endpoints
-
-android/         # Capacitor Android native wrapper project
-docs/            # Project documentation & architecture specs
+src/                 React app, screens, and client services
+server/              Express API, models, routes, and services
+android/             Capacitor Android native project
+assets/screenshots/  UI preview illustrations
+assets/impact/       README impact dashboard
+public/              PWA assets
+scripts/              Build and maintenance scripts
 ```
+
+## 📚 Project documentation
+
+- [Mobile release and compatibility guide](./MOBILE_RELEASE_GUIDE.md)
+- [API reference](./API.md)
+- [Deployment guide](./DEPLOYMENT.md)
+- [Architecture overview](./ARCHITECTURE.md)
+- [Build guide](./BUILD_GUIDE.md)
+- [Security policy](./SECURITY.md)
+
+---
+
+<div align="center">
+  <sub>Built to explore how technology can make agricultural information and market access easier to navigate.</sub>
+</div>
