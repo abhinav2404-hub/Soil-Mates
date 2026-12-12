@@ -1,7 +1,13 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { SupportedLanguage } from '../types';
 import { SUPPORTED_LANGUAGES } from '../data/agriData';
-import { X } from 'lucide-react';
+import { X, Globe, Check } from 'lucide-react';
+import {
+  BottomSheetModal,
+  TactileButton,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface LanguageModalProps {
   isOpen: boolean;
@@ -16,58 +22,87 @@ export const LanguageModal: React.FC<LanguageModalProps> = ({
   onClose,
   onSelectLanguage
 }) => {
-  if (!isOpen) return null;
+  const isHindi = currentLanguage === 'Hindi';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-sm bg-[var(--cream)] rounded-2xl p-4 border border-white/30 shadow-2xl space-y-3">
-        <div className="flex items-center justify-between pb-1 border-b border-[var(--border)]">
-          <h3 className="font-serif-soil text-base font-bold text-[var(--text)]">
-            Choose Language / भाषा चुनें
-          </h3>
-          <button
+    <BottomSheetModal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass="sm:max-w-md"
+      ariaLabel="Choose language"
+    >
+      <div className="p-4 sm:p-5 bg-[var(--cream)] space-y-4 overflow-x-hidden">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#183D2A] text-[#D99B36] flex items-center justify-center shrink-0">
+              <Globe className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-serif-soil text-base font-bold text-[var(--text)] truncate">
+                {isHindi ? 'भाषा चुनें / Language' : 'Choose Language / भाषा चुनें'}
+              </h3>
+              <p className="text-xs text-[var(--text3)] truncate">
+                {isHindi ? 'हिन्दी व अंग्रेजी प्रमुख · 23 भाषाएं' : 'Hindi & English priority · 23 languages'}
+              </p>
+            </div>
+          </div>
+          <TactileButton
             onClick={onClose}
-            className="w-7 h-7 rounded-full bg-[var(--cream2)] text-[var(--soil)] flex items-center justify-center font-bold text-xs"
+            aria-label="Close language picker"
+            className="min-w-[48px] min-h-[48px] rounded-full bg-[var(--cream2)] hover:bg-[var(--border)] text-[var(--text)] flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+              <X className="w-5 h-5" />
+            </motion.span>
+          </TactileButton>
         </div>
 
-        <div className="max-h-80 overflow-y-auto no-scrollbar grid grid-cols-2 gap-2 pr-1">
+        <div className="max-h-80 overflow-y-auto no-scrollbar grid grid-cols-2 gap-2.5 pr-0.5">
           {SUPPORTED_LANGUAGES.map((lang) => {
             const isSelected = currentLanguage === lang.code;
-            const isPriority = ['Hindi', 'English', 'Marathi', 'Tamil', 'Telugu', 'Gujarati', 'Bengali', 'Kannada'].includes(lang.code);
+            const isTop = lang.code === 'Hindi' || lang.code === 'English';
             return (
-              <button
+              <TactileButton
                 key={lang.code}
                 onClick={() => {
                   onSelectLanguage(lang.code);
                   onClose();
                 }}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                className={`min-h-[54px] p-3 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                   isSelected
-                    ? 'border-[var(--leaf2)] bg-[var(--leaf-pale)] text-[var(--leaf2)] font-bold shadow-xs ring-1 ring-emerald-500'
-                    : isPriority
-                    ? 'border-emerald-500/40 bg-[var(--white)] text-[var(--text)] hover:bg-[var(--leaf-pale)]/50'
+                    ? 'border-[#347A45] bg-[var(--leaf-pale)] text-[var(--leaf2)] font-bold ring-1 ring-[#347A45]'
+                    : isTop
+                    ? 'border-[#D99B36]/50 bg-[var(--white)] text-[var(--text)] hover:bg-[var(--leaf-pale)]/50'
                     : 'border-[var(--border)] bg-[var(--white)] text-[var(--text)] hover:bg-[var(--leaf-pale)]/50'
                 }`}
               >
-                <div className="text-xs font-bold flex items-center justify-between">
-                  <span>{lang.name}</span>
-                  {isPriority && <span className="text-[9px] text-emerald-600 font-extrabold">★</span>}
+                <div className="min-w-0">
+                  <div className="text-sm font-bold truncate flex items-center gap-1">
+                    <span className="truncate">{lang.name}</span>
+                    {isTop && (
+                      <span className="text-xs text-[#D99B36] font-extrabold shrink-0">★</span>
+                    )}
+                  </div>
+                  <div className="text-xs text-[var(--text3)] font-medium mt-0.5 truncate">
+                    {lang.native}
+                  </div>
                 </div>
-                <div className="text-[10px] text-[var(--text3)] font-medium mt-0.5">
-                  {lang.native}
-                </div>
-              </button>
+                {isSelected && (
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                    <Check className="w-4 h-4 text-[#347A45]" />
+                  </motion.span>
+                )}
+              </TactileButton>
             );
           })}
         </div>
 
-        <p className="text-[10px] text-[var(--text3)] text-center pt-1">
-          Soil Mates audio voice, speech synthesis & diagnostics adapts to all 23 Indian languages automatically.
+        <p className="text-xs text-[var(--text3)] text-center pt-1 leading-relaxed">
+          {isHindi
+            ? 'हिन्दी और अंग्रेजी के लिए सभी मुख्य स्क्रीन और आवाज़ तुरंत बदल जाते हैं।'
+            : 'Speech synthesis and primary screens adapt immediately for Hindi and English.'}
         </p>
       </div>
-    </div>
+    </BottomSheetModal>
   );
 };

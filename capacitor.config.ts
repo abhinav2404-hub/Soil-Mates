@@ -1,17 +1,31 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+const isDevMode = process.env.CAP_DEV_MODE === 'true';
+
 const config: CapacitorConfig = {
   appId: 'com.soilmates.app',
   appName: 'Soil Mates',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
-    cleartext: false
+    iosScheme: 'capacitor',
+    cleartext: isDevMode
   },
   android: {
-    allowMixedContent: false,
+    allowMixedContent: isDevMode,
     captureInput: true,
-    webContentsDebuggingEnabled: false
+    webContentsDebuggingEnabled: isDevMode
+  },
+  ios: {
+    contentInset: 'automatic',
+    allowsLinkPreview: false
+  },
+  plugins: {
+    SplashScreen: {
+      launchAutoHide: true,
+      backgroundColor: '#183D2A',
+      showSpinner: false
+    }
   }
 };
 

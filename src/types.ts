@@ -1,7 +1,6 @@
 export type UserRole = 'farmer' | 'consumer' | 'buyer' | 'vendor' | 'admin';
 
 export type ScreenId =
-  | 's-splash'
   | 's-login'
   | 's-home'
   | 's-farmer'

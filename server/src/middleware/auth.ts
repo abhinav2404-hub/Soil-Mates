@@ -24,8 +24,11 @@ export function authenticate(req: AuthRequest, res: Response, next: NextFunction
 
   const token = authHeader.split(' ')[1];
 
-  // Quick demo token support for instant testing & seamless preview
-  if (token.startsWith('demo-')) {
+  const allowDemoTokens =
+    process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEMO_TOKENS === 'true';
+
+  // Quick demo token support for local dev, automated tests, and explicit demo preview mode
+  if (allowDemoTokens && token.startsWith('demo-')) {
     const rolePart = token.replace('demo-', '').toUpperCase();
     const role: UserRole = ['FARMER', 'BUYER', 'VENDOR', 'ADMIN'].includes(rolePart)
       ? (rolePart as UserRole)
@@ -43,16 +46,6 @@ export function authenticate(req: AuthRequest, res: Response, next: NextFunction
           : 'Priya Sharma',
       email: `${role.toLowerCase()}@soilmates.in`,
       role
-    };
-    return next();
-  }
-
-  if (token.startsWith('token-') || token.startsWith('google-')) {
-    req.user = {
-      id: 'usr-admin-1',
-      name: 'Soil Mates Admin',
-      email: 'admin@soilmates.in',
-      role: 'ADMIN'
     };
     return next();
   }

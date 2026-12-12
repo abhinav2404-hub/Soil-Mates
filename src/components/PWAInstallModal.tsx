@@ -1,18 +1,25 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import {
   Download,
   Smartphone,
   CheckCircle,
   Copy,
-  ExternalLink,
   QrCode,
   Shield,
   Sparkles,
   Terminal,
-  FolderArchive
+  X
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import {
+  BottomSheetModal,
+  TactileButton,
+  TACTILE_WHILE_TAP,
+  TACTILE_TAP_TRANSITION,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface PWAInstallModalProps {
   isOpen: boolean;
@@ -25,14 +32,14 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
   onClose,
   onShowToast
 }) => {
-  const { isInstallable, isInstalled, isAndroid, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [activeTab, setActiveTab] = useState<'qr-test' | 'direct' | 'apk-build' | 'instructions'>('qr-test');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   const mobileUrl = typeof window !== 'undefined'
-    ? window.location.href.split('?')[0].split('#')[0]
-    : 'https://ais-pre-zpvaibxii6elges2mvd2su-178647378503.asia-east1.run.app';
+    ? `${window.location.origin}/`
+    : '';
 
   useEffect(() => {
     if (isOpen) {
@@ -40,7 +47,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
         width: 240,
         margin: 1.5,
         color: {
-          dark: '#1E3F1A',
+          dark: '#183D2A',
           light: '#FFFFFF'
         }
       })
@@ -48,8 +55,6 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
         .catch((err) => console.error('Error generating QR:', err));
     }
   }, [isOpen, mobileUrl]);
-
-  if (!isOpen) return null;
 
   const handleCopy = (code: string, label: string) => {
     navigator.clipboard?.writeText(code);
@@ -62,7 +67,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
     if (isInstallable) {
       const success = await install();
       if (success) {
-        onShowToast('Soil Mates installed successfully to your home screen! 🎉');
+        onShowToast('Soil Mates installed successfully to your home screen!');
         onClose();
       }
     } else {
@@ -70,19 +75,22 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
     }
   };
 
-  const capacitorCommands = `# 1. Extract the downloaded zip & install dependencies
+  const capacitorCommands = `# 1. Install dependencies
 npm install
 
-# 2. Build web assets & add Android platform
+# 2. Build web assets & sync Capacitor Android
 npm run build
-npm install @capacitor/core @capacitor/cli @capacitor/android
-npx cap add android
 npx cap sync android
 
-# 3. Open in Android Studio to build APK
-npx cap open android
-# Menu: Build -> Build Bundle(s) / APK(s) -> Build APK(s)
+# 3. Compile APK via Gradle (requires Android SDK & JDK 17+)
+npm run build:apk:debug
 # Output: android/app/build/outputs/apk/debug/app-debug.apk`;
+
+  const iosCommands = `# Requires macOS + Xcode + CocoaPods
+npm run build
+npx cap add ios   # First time only
+npx cap sync ios
+npx cap open ios  # Archive & sign in Xcode`;
 
   const bubblewrapCommands = `# 1. Install Google Bubblewrap CLI (Official WebAPK tool)
 npm install -g @bubblewrap/cli
@@ -94,317 +102,280 @@ bubblewrap build
 # Result: app-release-signed.apk generated!`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-[var(--white)] rounded-3xl shadow-2xl border border-[var(--border)] overflow-hidden flex flex-col max-h-[90vh]">
+    <BottomSheetModal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass="sm:max-w-lg"
+      ariaLabel="Mobile Test and APK Hub"
+    >
+      <div className="bg-[var(--white)] flex flex-col overflow-x-hidden">
         {/* Header */}
-        <div
-          className="p-4 text-[#EDD9B8] flex items-center justify-between flex-shrink-0"
-          style={{ backgroundColor: 'var(--soil)' }}
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-xl shadow-xs">
-              📱
+        <div className="p-4 bg-[#183D2A] text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#347A45] flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5 text-[#D99B36]" />
             </div>
-            <div>
-              <h3 className="font-serif-soil text-base font-extrabold text-[#EDD9B8] flex items-center gap-1.5">
+            <div className="min-w-0">
+              <h3 className="font-serif-soil text-base font-bold text-white flex items-center gap-2 flex-wrap">
                 <span>Mobile Test & APK Hub</span>
-                <span className="text-[9px] bg-emerald-500/30 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-400/40">
-                  Live
+                <span className="text-[10px] bg-[#347A45] text-white px-2 py-0.5 rounded border border-white/20">
+                  PWA + APK
                 </span>
               </h3>
-              <p className="text-[10px] text-[#EDD9B8]/75">
-                Instant phone testing, WebAPK & downloadable package
+              <p className="text-xs text-white/75 truncate">
+                Phone launch, WebAPK & APK package
               </p>
             </div>
           </div>
-          <button
+          <TactileButton
             onClick={onClose}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-[#EDD9B8] flex items-center justify-center text-sm transition-colors"
+            aria-label="Close mobile and APK hub"
+            className="min-w-[48px] min-h-[48px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
           >
-            ✕
-          </button>
+            <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+              <X className="w-5 h-5" />
+            </motion.span>
+          </TactileButton>
         </div>
 
-        {/* Direct APK File Download Banner */}
-        <div className="mx-4 mt-3 p-3 bg-gradient-to-r from-emerald-700 to-emerald-800 text-white rounded-2xl shadow-md flex items-center justify-between gap-2.5 flex-shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center text-lg shrink-0">
-              📦
+        {/* Honest Native & PWA Notice */}
+        <div className="mx-3.5 mt-3 p-3.5 bg-[var(--leaf-pale)] text-[var(--text)] rounded-2xl border border-[#347A45]/30 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold text-[var(--leaf)]">
+              Installable PWA + Capacitor 8 Android
             </div>
-            <div>
-              <div className="text-xs font-extrabold flex items-center gap-1.5 flex-wrap">
-                <span>SoilMates.apk</span>
-                <span className="bg-emerald-400 text-emerald-950 text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase">
-                  Direct APK (32.3 MB)
-                </span>
-                <span className="bg-emerald-300 text-emerald-950 text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase">
-                  Android 16 & 17 Ready
-                </span>
-              </div>
-              <div className="text-[10px] text-emerald-100">
-                Full-size package (32.3 MB) · 16KB Page Aligned · Offline AI Models
-              </div>
+            <div className="text-xs text-[var(--text2)] mt-0.5 leading-snug">
+              Install directly on your phone browser, or build a real APK with Gradle / GitHub Actions.
             </div>
           </div>
-          <a
-            href="/SoilMates.apk"
-            download="SoilMates.apk"
-            className="px-3 py-1.5 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-extrabold shadow-sm transition-all active:scale-95 flex items-center gap-1.5 shrink-0"
+          <TactileButton
+            onClick={() => setActiveTab('direct')}
+            className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#183D2A] text-white text-xs font-bold shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Download APK</span>
-          </a>
+            Install PWA
+          </TactileButton>
         </div>
 
         {/* Tab switcher */}
-        <div className="flex bg-[var(--leaf-pale)] border-b border-[var(--border)] p-1 gap-1 flex-shrink-0 overflow-x-auto no-scrollbar">
-          <button
-            onClick={() => setActiveTab('qr-test')}
-            className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
-              activeTab === 'qr-test'
-                ? 'bg-[var(--white)] text-[var(--leaf2)] shadow-xs'
-                : 'text-[var(--text2)] hover:text-[var(--text)]'
-            }`}
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>📱 Test on Phone</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('direct')}
-            className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
-              activeTab === 'direct'
-                ? 'bg-[var(--white)] text-[var(--leaf2)] shadow-xs'
-                : 'text-[var(--text2)] hover:text-[var(--text)]'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>1-Click Install</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('apk-build')}
-            className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
-              activeTab === 'apk-build'
-                ? 'bg-[var(--white)] text-[var(--leaf2)] shadow-xs'
-                : 'text-[var(--text2)] hover:text-[var(--text)]'
-            }`}
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            <span>APK Build</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('instructions')}
-            className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
-              activeTab === 'instructions'
-                ? 'bg-[var(--white)] text-[var(--leaf2)] shadow-xs'
-                : 'text-[var(--text2)] hover:text-[var(--text)]'
-            }`}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>GitHub CI</span>
-          </button>
+        <div className="flex bg-[var(--cream2)] border-b border-[var(--border)] p-1.5 gap-1.5 shrink-0 overflow-x-auto no-scrollbar mt-3">
+          {[
+            { id: 'qr-test' as const, label: 'Test on Phone', icon: QrCode },
+            { id: 'direct' as const, label: '1-Click PWA', icon: Smartphone },
+            { id: 'apk-build' as const, label: 'APK Build', icon: Terminal },
+            { id: 'instructions' as const, label: 'GitHub CI', icon: Shield }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <TactileButton
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-[48px] py-1.5 px-3 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
+                  active
+                    ? 'bg-[var(--white)] text-[#183D2A] dark:text-[#63B376] shadow-xs border border-[var(--border)]'
+                    : 'text-[var(--text2)] hover:text-[var(--text)]'
+                }`}
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <Icon className="w-4 h-4" />
+                </motion.span>
+                <span>{tab.label}</span>
+              </TactileButton>
+            );
+          })}
         </div>
 
         {/* Tab Content */}
-        <div className="p-4 flex-1 overflow-y-auto space-y-3.5 text-xs text-[var(--text)] no-scrollbar">
+        <div className="p-4 space-y-3.5 text-sm text-[var(--text)] bg-[var(--cream)]">
           {activeTab === 'qr-test' && (
-            <div className="space-y-3 text-center">
-              <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3 text-left flex items-start gap-2.5">
-                <Sparkles className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                <div className="text-[11px] text-emerald-900 dark:text-emerald-200 leading-relaxed">
-                  <strong>Instant Mobile Launch:</strong> Point your phone's camera at the QR code below to immediately run Soil Mates on your device with full hardware camera scanning & leaf diagnosis.
+            <div className="space-y-3.5 text-center">
+              <div className="bg-[var(--leaf-pale)] border border-[#347A45]/25 rounded-2xl p-3.5 text-left flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-[#347A45] shrink-0 mt-0.5" />
+                <div className="text-sm text-[var(--text)] leading-relaxed">
+                  <strong>Instant Mobile Launch:</strong> Scan the QR code with your phone camera to open Soil Mates with live scanner and Crop Doctor camera support.
                 </div>
               </div>
 
-              {/* QR Code Container */}
-              <div className="inline-block p-3 bg-white rounded-2xl border-2 border-[var(--soil)] shadow-md">
+              <div className="inline-block p-3.5 bg-white rounded-2xl border-2 border-[#183D2A] shadow-md">
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
                     alt="Scan to open on mobile"
-                    className="w-44 h-44 mx-auto rounded-xl"
+                    className="w-40 h-40 mx-auto rounded-xl"
                   />
                 ) : (
-                  <div className="w-44 h-44 flex items-center justify-center bg-stone-100 rounded-xl text-[10px] text-stone-400">
-                    Generating QR Code...
+                  <div className="w-40 h-40 flex items-center justify-center bg-[var(--cream2)] rounded-xl text-sm text-[var(--text3)]">
+                    Generating QR...
                   </div>
                 )}
-                <div className="mt-1 text-[10px] font-bold text-[var(--soil)] flex items-center justify-center gap-1">
-                  <span>📷 Scan with Android / iPhone Camera</span>
+                <div className="mt-1.5 text-xs font-bold text-[#183D2A]">
+                  Scan with Android or iPhone Camera
                 </div>
               </div>
 
-              {/* Share / Copy URL button */}
-              <div className="flex items-center gap-2 bg-stone-100 dark:bg-stone-800/60 p-2 rounded-xl border border-[var(--border)] text-left">
+              <div className="flex items-center gap-2 bg-[var(--white)] p-2 rounded-xl border border-[var(--border)] text-left">
                 <input
                   type="text"
                   readOnly
                   value={mobileUrl}
-                  className="flex-1 bg-transparent text-[10px] font-mono text-[var(--text2)] outline-hidden truncate select-all"
+                  className="flex-1 min-w-0 bg-transparent text-xs font-mono text-[var(--text2)] outline-hidden truncate select-all px-1"
                 />
-                <button
+                <TactileButton
                   onClick={() => handleCopy(mobileUrl, 'Mobile URL')}
-                  className="px-2.5 py-1 rounded-lg bg-[var(--soil)] text-[#EDD9B8] font-bold text-[10px] flex items-center gap-1 flex-shrink-0 hover:bg-[var(--soil2)] transition-colors active:scale-95"
+                  className="min-h-[48px] px-3 py-1.5 rounded-lg bg-[#183D2A] text-white font-bold text-xs flex items-center gap-1.5 shrink-0 hover:bg-[#23543B] cursor-pointer"
                 >
-                  <Copy className="w-3 h-3" />
-                  <span>{copiedCode === 'Mobile URL' ? 'Copied!' : 'Copy Link'}</span>
-                </button>
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                    <Copy className="w-3.5 h-3.5" />
+                  </motion.span>
+                  <span>{copiedCode === 'Mobile URL' ? 'Copied!' : 'Copy'}</span>
+                </TactileButton>
               </div>
 
-              {/* Direct Download Android Package Button */}
-              <div className="pt-1">
-                <a
-                  href="/downloads/soil-mates-android-package.zip"
-                  download="soil-mates-android-package.zip"
-                  onClick={() => onShowToast('Downloading Android Project Package Zip...')}
-                  className="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-transform active:scale-98"
-                >
-                  <FolderArchive className="w-4 h-4" />
-                  <span>Download Android Project Package (.ZIP)</span>
-                </a>
-                <p className="text-[10px] text-[var(--text3)] mt-1">
-                  Includes Capacitor Android config, icons, manifest & build scripts.
-                </p>
-              </div>
+              <p className="text-xs text-[var(--text3)] leading-relaxed">
+                Supports Android Chrome 111+, Samsung Internet 21+, and iOS Safari 16.4+.
+              </p>
             </div>
           )}
 
           {activeTab === 'direct' && (
-            <div className="space-y-3">
-              <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3 flex items-start gap-3">
-                <CheckCircle className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+            <div className="space-y-3.5">
+              <div className="bg-[var(--leaf-pale)] border border-[#347A45]/25 rounded-2xl p-3.5 flex items-start gap-3">
+                <CheckCircle className="w-5 h-5 text-[#347A45] shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <h4 className="font-bold text-emerald-900 dark:text-emerald-200 text-xs">
-                    Native WebAPK / Android Standalone App
+                  <h4 className="font-bold text-[var(--text)] text-sm">
+                    Progressive Web App (WebAPK)
                   </h4>
-                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300/80 leading-relaxed">
-                    Soil Mates is configured as a Progressive Web App. When opened on Android, Chrome and Google Play Services automatically package and install a native <strong>WebAPK package</strong> that sits in your Android app drawer with full screen, splash screen, and offline caching.
+                  <p className="text-sm text-[var(--text2)] leading-relaxed">
+                    Soil Mates supports standalone installation on Android Chrome and iOS Safari with offline caching.
                   </p>
                 </div>
               </div>
 
-              {/* Install action button */}
-              <div className="bg-[var(--leaf-pale)]/50 border border-[var(--border)] rounded-2xl p-4 text-center space-y-2.5">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--soil)] flex items-center justify-center text-2xl shadow-md text-[#EDD9B8]">
-                  🌱
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 text-center space-y-3">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-[#183D2A] flex items-center justify-center text-white shadow-md">
+                  <Smartphone className="w-7 h-7 text-[#D99B36]" />
                 </div>
                 <div>
-                  <div className="font-bold text-sm text-[var(--text)]">
+                  <div className="font-bold text-base text-[var(--text)]">
                     Soil Mates Mobile Edition
                   </div>
-                  <div className="text-[10px] text-[var(--text3)]">
-                    Package: com.soilmates.app · Size: ~3.2 MB
+                  <div className="text-xs text-[var(--text3)] tabular-nums">
+                    Package: com.soilmates.app
                   </div>
                 </div>
 
                 {isInstalled ? (
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
+                  <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf2)] text-sm font-bold">
                     <CheckCircle className="w-4 h-4" />
-                    <span>App is already installed on this device!</span>
+                    <span>App is already installed</span>
                   </div>
                 ) : (
-                  <button
+                  <TactileButton
                     onClick={handleInstallClick}
-                    className="w-full py-2.5 px-4 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
-                    style={{ backgroundColor: 'var(--leaf)' }}
+                    className="w-full min-h-[48px] py-2.5 px-4 rounded-xl bg-[#347A45] hover:bg-[#2a6539] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
                   >
-                    <Download className="w-4 h-4" />
-                    <span>Install App on Android / Home Screen</span>
-                  </button>
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Download className="w-4 h-4" />
+                    </motion.span>
+                    <span>Install App on Home Screen</span>
+                  </TactileButton>
                 )}
               </div>
 
-              {/* Manual Steps for Chrome / Android */}
-              <div className="border border-[var(--border)] rounded-xl p-3 bg-stone-50 space-y-2">
-                <div className="font-bold text-[11px] text-[var(--text)] flex items-center gap-1">
-                  <Smartphone className="w-3.5 h-3.5 text-[var(--leaf2)]" />
-                  <span>How to install in Android Chrome:</span>
+              <div className="border border-[var(--border)] rounded-2xl p-4 bg-[var(--white)] space-y-2">
+                <div className="font-bold text-sm text-[var(--text)] flex items-center gap-1.5">
+                  <Smartphone className="w-4 h-4 text-[#347A45]" />
+                  <span>Install steps in Android Chrome:</span>
                 </div>
-                <ol className="list-decimal list-inside space-y-1 text-[10px] text-[var(--text2)]">
-                  <li>Open the link in <strong>Google Chrome</strong> on your Android phone.</li>
-                  <li>Tap the <strong>three dots (⋮)</strong> menu in the top right.</li>
-                  <li>Tap <strong>"Install app"</strong> or <strong>"Add to Home screen"</strong>.</li>
-                  <li>Android will automatically generate the native app on your phone.</li>
+                <ol className="list-decimal list-inside space-y-1 text-sm text-[var(--text2)]">
+                  <li>Open the URL in <strong>Google Chrome</strong> on Android.</li>
+                  <li>Tap the <strong>menu (⋮)</strong> icon in the top right.</li>
+                  <li>Select <strong>"Install app"</strong> or <strong>"Add to Home screen"</strong>.</li>
                 </ol>
               </div>
 
               {isIOS && (
-                <div className="border border-blue-200 bg-blue-50/50 rounded-xl p-3 space-y-1 text-[10px] text-blue-900">
-                  <div className="font-bold">📱 iPhone / iPad Safari Steps:</div>
-                  <p>Tap the <strong>Share</strong> icon in the bottom Safari toolbar, scroll down and tap <strong>"Add to Home Screen"</strong>.</p>
+                <div className="border border-[#347A45]/30 bg-[var(--leaf-pale)] rounded-xl p-3.5 space-y-1 text-sm text-[var(--text)]">
+                  <div className="font-bold">iPhone / iPad Safari Steps:</div>
+                  <p>Tap the <strong>Share</strong> icon in Safari and choose <strong>"Add to Home Screen"</strong>.</p>
                 </div>
               )}
             </div>
           )}
 
           {activeTab === 'apk-build' && (
-            <div className="space-y-3">
-              {/* Direct Pre-Built APK Download Card */}
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
-                <div>
-                  <div className="text-xs font-bold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5 flex-wrap">
-                    <span>📦 Direct Standalone APK (32.3 MB)</span>
-                    <span className="bg-emerald-600 text-white text-[8px] font-black px-1.5 py-0.2 rounded-full">
-                      READY
-                    </span>
-                    <span className="bg-amber-600 text-white text-[8px] font-black px-1.5 py-0.2 rounded-full">
-                      API 36 / 37 (Android 16 & 17)
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-emerald-800 dark:text-emerald-300 mt-0.5">
-                    Full-size APK (32.3 MB) with bundled offline AI Crop Doctor weights & 16KB page-aligned ARM64 binaries for modern smartphones.
-                  </div>
+            <div className="space-y-3.5">
+              <div className="p-3.5 bg-[var(--white)] border border-[#347A45]/40 rounded-2xl space-y-1.5">
+                <div className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5 flex-wrap">
+                  <span>Capacitor 8 Native Builds (Android & iOS)</span>
+                  <span className="bg-[#347A45] text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
+                    SDK READY
+                  </span>
                 </div>
-                <a
-                  href="/SoilMates.apk"
-                  download="SoilMates.apk"
-                  onClick={() => onShowToast('Downloading SoilMates.apk (32.3 MB)...')}
-                  className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 shrink-0"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download APK (32.3 MB)</span>
-                </a>
+                <div className="text-xs sm:text-sm text-[var(--text2)] leading-relaxed">
+                  APK and IPA binaries are compiled natively using Android Studio / Gradle (Android) or macOS Xcode (iOS) from the commands below.
+                </div>
               </div>
 
-              <p className="text-[11px] text-[var(--text2)]">
-                To build a standalone signed native <strong>.apk</strong> binary for Google Play Store or direct sideloading, use either toolchain:
-              </p>
-
-              {/* Method 1: Capacitor CLI */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[11px] text-[var(--leaf)] flex items-center gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-xs text-[var(--leaf2)] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
-                    Option 1: Capacitor & Android Studio (Recommended)
+                    Option 1: Capacitor & Gradle
                   </span>
-                  <button
+                  <TactileButton
                     onClick={() => handleCopy(capacitorCommands, 'Capacitor Build Script')}
-                    className="p-1 px-2 rounded-md bg-stone-100 hover:bg-stone-200 text-[10px] font-bold flex items-center gap-1"
+                    className="min-h-[48px] px-3 py-1 rounded-lg bg-[var(--white)] border border-[var(--border)] text-xs font-bold flex items-center gap-1 cursor-pointer"
                   >
-                    <Copy className="w-3 h-3" />
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Copy className="w-3.5 h-3.5" />
+                    </motion.span>
                     <span>{copiedCode === 'Capacitor Build Script' ? 'Copied!' : 'Copy'}</span>
-                  </button>
+                  </TactileButton>
                 </div>
-                <pre className="bg-stone-900 text-emerald-400 p-2.5 rounded-xl font-mono text-[10px] overflow-x-auto leading-relaxed whitespace-pre">
+                <pre className="bg-[#183D2A] text-[#F8F6EF] p-3 rounded-xl font-mono text-xs overflow-x-auto leading-relaxed whitespace-pre">
                   {capacitorCommands}
                 </pre>
               </div>
 
-              {/* Method 2: Google Bubblewrap CLI */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[11px] text-[var(--leaf)] flex items-center gap-1">
-                    <Terminal className="w-3.5 h-3.5" />
-                    Option 2: Google Bubblewrap (Instant CLI APK from Manifest)
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-xs text-[var(--leaf2)] flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5" />
+                    Option 2: iOS App via Xcode (macOS)
                   </span>
-                  <button
-                    onClick={() => handleCopy(bubblewrapCommands, 'Bubblewrap Build Script')}
-                    className="p-1 px-2 rounded-md bg-stone-100 hover:bg-stone-200 text-[10px] font-bold flex items-center gap-1"
+                  <TactileButton
+                    onClick={() => handleCopy(iosCommands, 'iOS Build Script')}
+                    className="min-h-[48px] px-3 py-1 rounded-lg bg-[var(--white)] border border-[var(--border)] text-xs font-bold flex items-center gap-1 cursor-pointer"
                   >
-                    <Copy className="w-3 h-3" />
-                    <span>{copiedCode === 'Bubblewrap Build Script' ? 'Copied!' : 'Copy'}</span>
-                  </button>
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Copy className="w-3.5 h-3.5" />
+                    </motion.span>
+                    <span>{copiedCode === 'iOS Build Script' ? 'Copied!' : 'Copy'}</span>
+                  </TactileButton>
                 </div>
-                <pre className="bg-stone-900 text-amber-300 p-2.5 rounded-xl font-mono text-[10px] overflow-x-auto leading-relaxed whitespace-pre">
+                <pre className="bg-[#183D2A] text-[#F8F6EF] p-3 rounded-xl font-mono text-xs overflow-x-auto leading-relaxed whitespace-pre">
+                  {iosCommands}
+                </pre>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-xs text-[var(--leaf2)] flex items-center gap-1.5">
+                    <Terminal className="w-3.5 h-3.5" />
+                    Option 3: Google Bubblewrap WebAPK
+                  </span>
+                  <TactileButton
+                    onClick={() => handleCopy(bubblewrapCommands, 'Bubblewrap Build Script')}
+                    className="min-h-[48px] px-3 py-1 rounded-lg bg-[var(--white)] border border-[var(--border)] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Copy className="w-3.5 h-3.5" />
+                    </motion.span>
+                    <span>{copiedCode === 'Bubblewrap Build Script' ? 'Copied!' : 'Copy'}</span>
+                  </TactileButton>
+                </div>
+                <pre className="bg-[#183D2A] text-[#D99B36] p-3 rounded-xl font-mono text-xs overflow-x-auto leading-relaxed whitespace-pre">
                   {bubblewrapCommands}
                 </pre>
               </div>
@@ -412,33 +383,32 @@ bubblewrap build
           )}
 
           {activeTab === 'instructions' && (
-            <div className="space-y-3">
-              <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 space-y-1.5">
-                <h4 className="font-bold text-blue-900 text-xs flex items-center gap-1.5">
-                  <Shield className="w-4 h-4 text-blue-600" />
+            <div className="space-y-3.5">
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+                <h4 className="font-bold text-[var(--text)] text-sm flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-[#347A45]" />
                   <span>Automated GitHub Actions APK Build</span>
                 </h4>
-                <p className="text-[11px] text-blue-800 leading-relaxed">
-                  We have added an automated workflow file <code className="bg-blue-100 px-1 py-0.5 rounded font-mono text-[10px]">.github/workflows/build-apk.yml</code> to this project.
+                <p className="text-sm text-[var(--text2)] leading-relaxed">
+                  Workflow file <code className="bg-[var(--cream2)] px-1.5 py-0.5 rounded font-mono text-xs">.github/workflows/build-apk.yml</code> builds the Android APK in CI.
                 </p>
-                <ol className="list-decimal list-inside space-y-1 text-[10px] text-blue-900 pt-1">
+                <ol className="list-decimal list-inside space-y-1 text-sm text-[var(--text2)] pt-1">
                   <li>Push this project to your GitHub repository.</li>
-                  <li>Click on the <strong>Actions</strong> tab in your repository.</li>
+                  <li>Open the <strong>Actions</strong> tab.</li>
                   <li>Select <strong>"Build Android APK"</strong> and click <strong>"Run workflow"</strong>.</li>
-                  <li>GitHub's cloud servers will compile and provide a downloadable <strong>.apk</strong> artifact automatically!</li>
+                  <li>Download the compiled <strong>.apk</strong> artifact after completion.</li>
                 </ol>
               </div>
 
-              <div className="bg-stone-50 border border-[var(--border)] rounded-xl p-3 space-y-2">
-                <div className="font-bold text-[11px] text-[var(--text)]">
-                  📁 Project Files Created for APK:
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+                <div className="font-bold text-sm text-[var(--text)]">
+                  Android Packaging Files
                 </div>
-                <ul className="space-y-1 text-[10px] text-[var(--text2)]">
-                  <li>• <code className="font-mono text-emerald-700 font-bold">capacitor.config.json</code> — Android app bundle configuration</li>
-                  <li>• <code className="font-mono text-emerald-700 font-bold">.github/workflows/build-apk.yml</code> — CI workflow for automatic APK release</li>
-                  <li>• <code className="font-mono text-emerald-700 font-bold">public/pwa-192x192.png</code> & <code className="font-mono text-emerald-700 font-bold">pwa-512x512.png</code> — Android launcher icons</li>
-                  <li>• <code className="font-mono text-emerald-700 font-bold">public/downloads/soil-mates-android-package.zip</code> — Downloadable bundle</li>
-                  <li>• <code className="font-mono text-emerald-700 font-bold">android-apk-guide.md</code> — Full documentation</li>
+                <ul className="space-y-1.5 text-sm text-[var(--text2)]">
+                  <li>• <code className="font-mono text-[var(--leaf2)] font-bold text-xs">capacitor.config.ts</code></li>
+                  <li>• <code className="font-mono text-[var(--leaf2)] font-bold text-xs">android/app/build.gradle</code></li>
+                  <li>• <code className="font-mono text-[var(--leaf2)] font-bold text-xs">.github/workflows/build-apk.yml</code></li>
+                  <li>• <code className="font-mono text-[var(--leaf2)] font-bold text-xs">public/pwa-192x192.png & pwa-512x512.png</code></li>
                 </ul>
               </div>
             </div>
@@ -446,18 +416,20 @@ bubblewrap build
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-stone-50 border-t border-[var(--border)] flex items-center justify-between flex-shrink-0">
-          <span className="text-[10px] text-[var(--text3)]">
-            Soil Mates Mobile PWA / APK v2.4
+        <div className="p-3.5 bg-[var(--white)] border-t border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+          <span className="text-xs text-[var(--text3)] truncate">
+            Soil Mates Mobile PWA & APK
           </span>
-          <button
+          <TactileButton
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-[var(--soil)] text-[#EDD9B8] font-bold text-xs hover:bg-[var(--soil2)] transition-colors"
+            className="min-h-[48px] px-5 py-2 rounded-xl bg-[#183D2A] text-white font-bold text-sm hover:bg-[#23543B] cursor-pointer shrink-0"
           >
-            Done
-          </button>
+            <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-block">
+              Done
+            </motion.span>
+          </TactileButton>
         </div>
       </div>
-    </div>
+    </BottomSheetModal>
   );
 };

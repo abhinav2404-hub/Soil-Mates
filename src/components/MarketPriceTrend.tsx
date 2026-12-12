@@ -1,30 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ResponsiveContainer,
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
   Area,
-  AreaChart
+  AreaChart,
+  ReferenceDot
 } from 'recharts';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  TrendingUp,
-  TrendingDown,
-  LineChart as LineChartIcon,
-  Sparkles,
-  Calendar,
-  Layers,
-  ArrowUpRight,
-  ArrowDownRight
-} from 'lucide-react';
+import { Calendar, ArrowUpRight, ArrowDownRight, LineChart as LineChartIcon } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { MANDI_PRICES } from '../data/agriData';
 import { MandiPriceItem } from '../types';
+import { TactileButton, ICON_BOUNCE_WHILE_TAP } from './MotionPrimitives';
 
 interface MarketPriceTrendProps {
+  rates?: MandiPriceItem[];
+  selectedCropId?: string;
   onSelectCrop?: (crop: MandiPriceItem) => void;
   className?: string;
 }
@@ -40,210 +33,262 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, u
   if (active && payload && payload.length) {
     const dataPoint = payload[0].payload;
     const priceVal = payload[0].value;
+    const avgVal = dataPoint.mandiAverage ?? dataPoint.mandiAvg;
     return (
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9, y: 5 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="bg-stone-900/95 text-stone-100 p-2.5 rounded-xl text-xs shadow-2xl border border-emerald-500/30 backdrop-blur-md"
-      >
-        <div className="font-bold flex items-center justify-between gap-3 text-[11px] border-b border-stone-800 pb-1 mb-1">
-          <span className="text-emerald-400 flex items-center gap-1">
-            <Calendar className="w-3 h-3" />
-            {dataPoint.fullDate || label}
-          </span>
-          <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 py-0.2 rounded font-bold">
-            Verified Mandi
-          </span>
+      <div className="bg-[#183D2A] text-[#F8F6EF] p-3 rounded-xl text-xs shadow-lg border border-white/15">
+        <div className="font-bold flex items-center gap-1.5 text-xs border-b border-white/15 pb-1.5 mb-1.5">
+          <Calendar className="w-3.5 h-3.5 text-[#D99B36]" />
+          <span>{dataPoint.fullDate || label}</span>
         </div>
-        <div className="space-y-1 text-[11px]">
-          <div className="flex justify-between items-center gap-3">
-            <span className="text-stone-300">Arrival Price:</span>
-            <span className="font-bold text-white text-xs">
-              ₹{priceVal} {unit || '/kg'}
+        <div className="space-y-1">
+          <div className="flex justify-between items-center gap-4">
+            <span className="text-white/75">Mandi Rate:</span>
+            <span className="font-bold text-white tabular-nums">
+              ₹{priceVal} {unit || ''}
             </span>
           </div>
-          {dataPoint.mandiAvg && (
-            <div className="flex justify-between items-center gap-3 text-stone-400 text-[10px]">
-              <span>State APMC:</span>
-              <span>₹{dataPoint.mandiAvg}</span>
+          {avgVal ? (
+            <div className="flex justify-between items-center gap-4 text-[#D99B36]">
+              <span>State Avg:</span>
+              <span className="font-semibold tabular-nums">₹{Math.round(avgVal)}</span>
             </div>
-          )}
+          ) : null}
         </div>
-      </motion.div>
+      </div>
     );
   }
   return null;
 };
 
-export const MarketPriceTrend: React.FC<MarketPriceTrendProps> = ({ onSelectCrop, className = '' }) => {
-  const [selectedCropId, setSelectedCropId] = useState<string>('m-1');
-  const [chartView, setChartView] = useState<'line' | 'area'>('area');
-
-  const activeCrop = MANDI_PRICES.find((m) => m.id === selectedCropId) || MANDI_PRICES[0];
+export const MarketPriceTrend: React.FC<MarketPriceTrendProps> = ({
+  rates = MANDI_PRICES,
+  selectedCropId: controlledId,
+  onSelectCrop,
+  className = ''
+}) => {
+  const [internalId, setInternalId] = useState<string>(rates[0]?.id || 'm-1');
+  const activeId = controlledId || internalId;
+  const activeCrop = rates.find((m) => m.id === activeId) || rates[0] || MANDI_PRICES[0];
   const historyData = activeCrop.history || [];
 
+  const [selectedDayIdx, setSelectedDayIdx] = useState<number>(() =>
+    Math.max(0, historyData.length - 1)
+  );
+
+  useEffect(() => {
+    setSelectedDayIdx(Math.max(0, historyData.length - 1));
+  }, [activeCrop.id, historyData.length]);
+
   const prices = historyData.map((h) => h.price);
-  const minPrice = prices.length ? Math.min(...prices) : 0;
-  const maxPrice = prices.length ? Math.max(...prices) : 0;
+  const minPrice = prices.length ? Math.min(...prices) : activeCrop.price;
+  const maxPrice = prices.length ? Math.max(...prices) : activeCrop.price;
   const isUp = activeCrop.changeType === 'up';
 
+  const safeIdx = Math.min(Math.max(0, selectedDayIdx), Math.max(0, historyData.length - 1));
+  const selectedPoint = historyData[safeIdx];
+  const selectedAvg = selectedPoint
+    ? ((selectedPoint as any).mandiAverage ?? (selectedPoint as any).mandiAvg ?? activeCrop.price)
+    : activeCrop.price;
+  const deltaFromAvg = selectedPoint ? Math.round(selectedPoint.price - selectedAvg) : 0;
+  const unitShort = activeCrop.unit.split('·')[0].trim();
+
   const handleChooseCrop = (crop: MandiPriceItem) => {
-    setSelectedCropId(crop.id);
+    setInternalId(crop.id);
     onSelectCrop?.(crop);
   };
 
+  const handleChartPointer = (chartState: any) => {
+    const idx = chartState?.activeTooltipIndex;
+    if (typeof idx === 'number' && idx >= 0 && idx < historyData.length) {
+      setSelectedDayIdx(idx);
+    }
+  };
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className={`bg-white dark:bg-stone-900 rounded-3xl p-4 border border-[var(--border)] shadow-xs space-y-3.5 ${className}`}
+    <div
+      className={`bg-[var(--white)] rounded-2xl p-4 sm:p-5 border border-[var(--border)] space-y-4 ${className}`}
     >
-      {/* Component Title & Metric Header */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-lg shadow-xs border border-emerald-500/20">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf)] flex items-center justify-center shrink-0">
             <LineChartIcon className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h3 className="font-serif-soil text-sm sm:text-base font-bold text-[var(--text)]">
-                Market Price Trend
-              </h3>
-              <span className="text-[9px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-1.5 py-0.2 rounded font-extrabold">
-                7-DAY LIVE
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--text3)]">
-              {activeCrop.crop} · {activeCrop.mandi.split(',')[0]}
+          <div className="min-w-0">
+            <h3 className="font-serif-soil text-base sm:text-lg font-bold text-[var(--text)] truncate">
+              7-Day Mandi Price Trend
+            </h3>
+            <p className="text-xs text-[var(--text3)] truncate">
+              {activeCrop.crop} · {activeCrop.mandi}
             </p>
           </div>
         </div>
 
-        {/* Current Rate & 7-Day Change Badge */}
-        <div className="text-right">
-          <div className="font-serif-soil text-lg font-black text-[var(--leaf)] leading-none">
+        <div className="sm:text-right">
+          <div className="font-serif-soil text-2xl font-bold text-[var(--text)] tabular-nums">
             ₹{activeCrop.price}
-            <span className="text-[10px] font-normal text-[var(--text3)] ml-0.5">
-              {activeCrop.unit.split('·')[0].trim()}
-            </span>
+            <span className="text-xs font-normal text-[var(--text3)] ml-1">/{unitShort}</span>
           </div>
           <div
-            className={`inline-flex items-center gap-0.5 text-[10px] font-extrabold mt-0.5 px-1.5 py-0.2 rounded-full ${
-              isUp
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400'
-                : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400'
+            className={`inline-flex items-center gap-1 text-xs font-bold mt-0.5 tabular-nums ${
+              isUp ? 'text-[var(--leaf)]' : 'text-[var(--coral)]'
             }`}
           >
-            {isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-            <span>{isUp ? '+' : '-'}{activeCrop.changePercent}% (7 Days)</span>
+            {isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+            <span>
+              {isUp ? '+' : '-'}
+              {activeCrop.changePercent}% (7d)
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Commodity Selector Pills with Framer Motion Bounce */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-        {MANDI_PRICES.slice(0, 6).map((crop) => {
-          const isSelected = crop.id === selectedCropId;
+      {/* Swipeable Commodity Selector */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+        {rates.slice(0, 6).map((crop) => {
+          const isSelected = crop.id === activeCrop.id;
           return (
-            <motion.button
+            <TactileButton
               key={crop.id}
-              whileTap={{ scale: 0.93 }}
-              whileHover={{ scale: 1.03 }}
               onClick={() => handleChooseCrop(crop)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-150 flex items-center gap-1.5 cursor-pointer select-none ${
+              className={`min-h-[48px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-2 cursor-pointer transition-colors ${
                 isSelected
-                  ? 'bg-[var(--soil)] text-[#EDD9B8] shadow-md ring-2 ring-emerald-500/30'
-                  : 'bg-[var(--cream2)] text-[var(--text2)] border border-[var(--border)] hover:bg-white'
+                  ? 'bg-[#183D2A] text-white'
+                  : 'bg-[var(--cream2)] text-[var(--text2)] border border-[var(--border)] hover:bg-[var(--leaf-pale)]'
               }`}
             >
-              <span className="text-sm">{crop.emoji}</span>
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP}>{crop.emoji}</motion.span>
               <span>{crop.crop}</span>
-              {isSelected && (
-                <motion.span
-                  layoutId="activeCropDot"
-                  className="w-1.5 h-1.5 rounded-full bg-emerald-400 ml-0.5"
-                />
-              )}
-            </motion.button>
+            </TactileButton>
           );
         })}
       </div>
 
-      {/* Recharts Visual Trend Chart */}
-      <div className="w-full h-48 bg-gradient-to-b from-[var(--cream2)] to-white dark:from-stone-800/40 dark:to-stone-900 rounded-2xl p-2.5 border border-[var(--border)] relative overflow-hidden">
+      {/* Explicit Touch-Selected Day Feedback Strip */}
+      {selectedPoint && (
+        <div
+          aria-live="polite"
+          className="rounded-xl bg-[#183D2A] text-[#F8F6EF] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Calendar className="w-4 h-4 text-[#D99B36] shrink-0" />
+            <span className="font-bold truncate">
+              {selectedPoint.fullDate || selectedPoint.day}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 tabular-nums">
+            <span>
+              Rate: <strong className="text-white text-sm">₹{selectedPoint.price}</strong>/{unitShort}
+            </span>
+            <span className="text-[#D99B36] font-semibold">
+              Avg: ₹{Math.round(selectedAvg)} ({deltaFromAvg >= 0 ? `+₹${deltaFromAvg}` : `-₹${Math.abs(deltaFromAvg)}`})
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Area Chart with clean 360px margins & tap feedback */}
+      <div className="w-full h-52 sm:h-56 bg-[var(--cream2)] rounded-xl p-2.5 sm:p-3 border border-[var(--border)] min-w-0">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={historyData} margin={{ top: 12, right: 10, left: -22, bottom: 0 }}>
+          <AreaChart
+            data={historyData}
+            margin={{ top: 10, right: 8, left: -12, bottom: 0 }}
+            onClick={handleChartPointer}
+            onMouseMove={handleChartPointer}
+          >
             <defs>
               <linearGradient id="mandiPriceGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={isUp ? '#2D6A2D' : '#D9534F'} stopOpacity={0.4} />
-                <stop offset="95%" stopColor={isUp ? '#2D6A2D' : '#D9534F'} stopOpacity={0.0} />
+                <stop offset="5%" stopColor={isUp ? '#347A45' : '#C0392B'} stopOpacity={0.35} />
+                <stop offset="95%" stopColor={isUp ? '#347A45' : '#C0392B'} stopOpacity={0.0} />
               </linearGradient>
             </defs>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke="rgba(45, 106, 45, 0.12)"
-            />
-            <XAxis
-              dataKey="day"
-              tick={{ fontSize: 10, fill: '#776D5D' }}
-              axisLine={{ stroke: '#DDD0BC' }}
-              tickLine={false}
-            />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="day" interval={0} tick={{ fontSize: 11, fill: 'var(--text3)' }} axisLine={false} tickLine={false} />
             <YAxis
-              tick={{ fontSize: 10, fill: '#776D5D' }}
+              width={42}
+              tick={{ fontSize: 11, fill: 'var(--text3)' }}
               axisLine={false}
               tickLine={false}
               tickFormatter={(val) => `₹${val}`}
               domain={['dataMin - 2', 'dataMax + 2']}
             />
-            <Tooltip content={<CustomTooltip unit={activeCrop.unit.split('·')[0].trim()} />} />
+            <Tooltip content={<CustomTooltip unit={unitShort} />} />
             <Area
               type="monotone"
               dataKey="price"
-              stroke={isUp ? '#2D6A2D' : '#C53030'}
+              stroke={isUp ? '#347A45' : '#C0392B'}
               strokeWidth={2.5}
               fillOpacity={1}
               fill="url(#mandiPriceGrad)"
               activeDot={{
                 r: 6,
-                fill: isUp ? '#2D6A2D' : '#C53030',
+                fill: isUp ? '#183D2A' : '#C0392B',
                 stroke: '#FFFFFF',
                 strokeWidth: 2
               }}
             />
+            {selectedPoint && (
+              <ReferenceDot
+                x={selectedPoint.day}
+                y={selectedPoint.price}
+                r={5}
+                fill="#D99B36"
+                stroke="#183D2A"
+                strokeWidth={2}
+              />
+            )}
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
-      {/* 7-Day Stats Footer: Min, Max & Arrival Volume */}
-      <div className="grid grid-cols-3 gap-2 pt-0.5">
-        <div className="p-2 rounded-xl bg-[var(--cream2)] text-center border border-[var(--border)]/60">
-          <span className="text-[9px] text-[var(--text3)] uppercase block font-semibold">
-            7-Day Low
-          </span>
-          <span className="text-xs font-bold text-rose-700 dark:text-rose-400">
-            ₹{minPrice}
-          </span>
+      {/* Touch-Friendly Day Selector Pills */}
+      {historyData.length > 0 && (
+        <div
+          role="group"
+          aria-label="Select chart day"
+          className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0"
+        >
+          {historyData.map((pt, idx) => {
+            const active = idx === safeIdx;
+            return (
+              <TactileButton
+                key={`${activeCrop.id}-${pt.day}-${idx}`}
+                onClick={() => setSelectedDayIdx(idx)}
+                aria-pressed={active}
+                className={`min-h-[48px] min-w-[54px] px-2.5 py-1.5 rounded-xl border text-center shrink-0 cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#183D2A] text-white border-[#183D2A]'
+                    : 'bg-[var(--cream2)] text-[var(--text2)] border-[var(--border)] hover:bg-[var(--leaf-pale)]'
+                }`}
+              >
+                <span className="block text-[11px] font-bold leading-tight">{pt.day}</span>
+                <span
+                  className={`block text-xs font-extrabold tabular-nums mt-0.5 ${
+                    active ? 'text-[#D99B36]' : 'text-[var(--text)]'
+                  }`}
+                >
+                  ₹{pt.price}
+                </span>
+              </TactileButton>
+            );
+          })}
         </div>
-        <div className="p-2 rounded-xl bg-[var(--cream2)] text-center border border-[var(--border)]/60">
-          <span className="text-[9px] text-[var(--text3)] uppercase block font-semibold">
-            7-Day High
-          </span>
-          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-            ₹{maxPrice}
-          </span>
+      )}
+
+      {/* 7-Day Stats */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)] text-center">
+          <span className="text-xs text-[var(--text3)] block">7d Low</span>
+          <span className="text-sm font-bold text-[var(--coral)] tabular-nums">₹{minPrice}</span>
         </div>
-        <div className="p-2 rounded-xl bg-[var(--cream2)] text-center border border-[var(--border)]/60">
-          <span className="text-[9px] text-[var(--text3)] uppercase block font-semibold">
-            Market Demand
-          </span>
-          <span className="text-xs font-bold text-[var(--soil)]">
-            {activeCrop.demandStatus}
-          </span>
+        <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)] text-center">
+          <span className="text-xs text-[var(--text3)] block">7d High</span>
+          <span className="text-sm font-bold text-[var(--leaf)] tabular-nums">₹{maxPrice}</span>
+        </div>
+        <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)] text-center">
+          <span className="text-xs text-[var(--text3)] block">Demand</span>
+          <span className="text-sm font-bold text-[var(--text)] truncate block">{activeCrop.demandStatus}</span>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };

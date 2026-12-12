@@ -1,61 +1,31 @@
-import path from 'path';
-import fs from 'fs';
-import express from 'express';
-import { createServer as createViteServer } from 'vite';
-import { createExpressApp } from './server/src/app';
-import { connectDB } from './server/src/config/db';
-import { seedDatabaseIfEmpty } from './server/src/services/seedService';
-import { notFoundHandler, errorHandler } from './server/src/middleware/error';
+import fs from 'node:fs';
+import path from 'node:path';
 
-async function startServer() {
-  // 1. Initialize Database & Seed realistic Indian agri marketplace data
-  await connectDB();
-  await seedDatabaseIfEmpty();
+const isProd = process.env.NODE_ENV === 'production' || process.env.npm_lifecycle_event === 'start';
+const compiledServerPath = path.resolve(process.cwd(), 'dist-server/server.mjs');
+const hasCompiledServer = fs.existsSync(compiledServerPath);
 
-  // 2. Create Express application with API routes
-  const app = createExpressApp();
-  const PORT = parseInt(process.env.PORT || '3000', 10);
-  const isProd = process.env.NODE_ENV === 'production';
-
-  if (!isProd) {
-    // Development mode: Mount Vite middlewares for HMR and instant asset compilation
-    console.log('[Dev Server] Mounting Vite development middlewares on port', PORT);
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        host: '0.0.0.0',
-        port: PORT,
-        hmr: false
-      },
-      appType: 'spa'
-    });
-    app.use(vite.middlewares);
-  } else {
-    // Production mode: Serve pre-built static assets from dist
-    const distPath = path.resolve(process.cwd(), 'dist');
-    if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
-      app.get('*', (req, res, next) => {
-        if (req.path.startsWith('/api/')) {
-          return next();
-        }
-        res.sendFile(path.join(distPath, 'index.html'));
-      });
-    } else {
-      console.warn('[Warning] dist/ folder not found. Run `npm run build` before starting production server.');
-    }
+async function main() {
+  if (isProd && hasCompiledServer) {
+    await import('./dist-server/server.mjs');
+    return;
   }
 
-  // Fallback error handler
-  app.use(errorHandler);
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[Soil Mates Platform] Serving full-stack app at http://localhost:${PORT}`);
-    console.log(`[Soil Mates Platform] API health check live at http://localhost:${PORT}/api/health`);
-  });
+  try {
+    const tsxApi = await import('tsx/esm/api');
+    tsxApi.register();
+    await import('./server/bootstrap.ts');
+  } catch (err) {
+    if (hasCompiledServer) {
+      await import('./dist-server/server.mjs');
+    } else {
+      console.error('[Soil Mates Platform] Failed to bootstrap server:', err);
+      process.exit(1);
+    }
+  }
 }
 
-startServer().catch((err) => {
-  console.error('[Soil Mates Platform] Server failed to start:', err);
+main().catch((err) => {
+  console.error('[Soil Mates Platform] Fatal startup error:', err);
   process.exit(1);
 });

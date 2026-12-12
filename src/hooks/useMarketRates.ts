@@ -3,12 +3,50 @@ import { api } from '../services/api';
 import { MANDI_PRICES } from '../data/agriData';
 import { MandiPriceItem } from '../types';
 
+const CACHE_KEY = 'soilMatesCachedMarketRates';
+
+interface CachedRatesPayload {
+  rates: MandiPriceItem[];
+  provider: string;
+  disclaimer: string;
+  lastUpdated: string;
+}
+
+function readCachedRates(): CachedRatesPayload | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.rates) && parsed.rates.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read error
+  }
+  return null;
+}
+
+function saveCachedRates(rates: MandiPriceItem[], provider: string, disclaimer: string): string {
+  const now = new Date().toISOString();
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ rates, provider, disclaimer, lastUpdated: now }));
+  } catch {
+    // Ignore storage quota error
+  }
+  return now;
+}
+
 export function useMarketRates() {
-  const [rates, setRates] = useState<MandiPriceItem[]>(MANDI_PRICES);
+  const cachedInit = readCachedRates();
+  const [rates, setRates] = useState<MandiPriceItem[]>(cachedInit?.rates || MANDI_PRICES);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [provider, setProvider] = useState<string>('Soil Mates APMC Mandi Network');
-  const [disclaimer, setDisclaimer] = useState<string>('Demonstration and sample APMC mandi benchmark rates.');
+  const [provider, setProvider] = useState<string>(cachedInit?.provider || 'Soil Mates APMC Mandi Network');
+  const [disclaimer, setDisclaimer] = useState<string>(
+    cachedInit?.disclaimer || 'Demonstration and sample APMC mandi benchmark rates.'
+  );
   const [error, setError] = useState<string | null>(null);
+  const [isStale, setIsStale] = useState<boolean>(false);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(cachedInit?.lastUpdated || null);
 
   const fetchRates = useCallback(async () => {
     setIsLoading(true);
@@ -16,10 +54,11 @@ export function useMarketRates() {
     try {
       const res = await api.getMarketRates();
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setProvider(res.provider || 'Soil Mates Indian Mandi Network');
-        setDisclaimer(res.disclaimer || 'Sample APMC mandi rates');
+        const nextProvider = res.provider || 'Soil Mates Indian Mandi Network';
+        const nextDisclaimer = res.disclaimer || 'Sample APMC mandi benchmark rates';
+        setProvider(nextProvider);
+        setDisclaimer(nextDisclaimer);
 
-        // Map backend market data to MandiPriceItem
         const mapped: MandiPriceItem[] = res.data.map((r: any, idx: number) => ({
           id: r.id || r._id || `rate-${idx}`,
           crop: r.commodity,
@@ -40,13 +79,22 @@ export function useMarketRates() {
           }))
         }));
         setRates(mapped);
+        setIsStale(false);
+        setLastUpdated(saveCachedRates(mapped, nextProvider, nextDisclaimer));
       } else {
-        setRates(MANDI_PRICES);
+        const cached = readCachedRates();
+        setRates(cached?.rates || MANDI_PRICES);
+        setIsStale(true);
       }
     } catch (err: any) {
       console.warn('[useMarketRates] API note:', err.message);
       setError(err.message);
-      setRates(MANDI_PRICES);
+      setIsStale(true);
+      const cached = readCachedRates();
+      setRates(cached?.rates || MANDI_PRICES);
+      if (cached?.lastUpdated) {
+        setLastUpdated(cached.lastUpdated);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -62,6 +110,8 @@ export function useMarketRates() {
     provider,
     disclaimer,
     error,
+    isStale,
+    lastUpdated,
     refetch: fetchRates
   };
 }

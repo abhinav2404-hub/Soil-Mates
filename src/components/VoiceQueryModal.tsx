@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SupportedLanguage } from '../types';
-import { Mic, X, Volume2, Sparkles, CheckCircle2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Mic, MicOff, X, Volume2, Sparkles, Send } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  BottomSheetModal,
+  TactileButton,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface VoiceQueryModalProps {
   isOpen: boolean;
@@ -20,18 +25,103 @@ export const VoiceQueryModal: React.FC<VoiceQueryModalProps> = ({
   onShowToast,
   onSelectOption
 }) => {
-  const [isListening, setIsListening] = useState<boolean>(true);
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [speechSupported, setSpeechSupported] = useState<boolean>(true);
+  const [micError, setMicError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<string>('');
+  const [manualQuery, setManualQuery] = useState<string>('');
   const [responseMsg, setResponseMsg] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const isHindi = currentLanguage === 'Hindi';
 
   const speakText = (text: string) => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = currentLanguage === 'Hindi' ? 'hi-IN' : 'en-IN';
+      utter.lang = isHindi ? 'hi-IN' : 'en-IN';
       utter.rate = 0.95;
       window.speechSynthesis.speak(utter);
+    }
+  };
+
+  const stopRecognition = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      recognitionRef.current = null;
+    }
+    setIsListening(false);
+  };
+
+  const startRecognition = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setSpeechSupported(false);
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      stopRecognition();
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = isHindi ? 'hi-IN' : 'en-IN';
+
+      recognition.onresult = (event: any) => {
+        const speechResult = event.results[0][0].transcript;
+        setTranscript(speechResult);
+        setManualQuery(speechResult);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognition.onerror = (event: any) => {
+        setIsListening(false);
+        const errCode = event?.error;
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+          setMicError(
+            isHindi
+              ? 'माइक की अनुमति नहीं मिली। आप नीचे टाइप कर सकते हैं या शॉर्टकट चुन सकते हैं।'
+              : 'Microphone permission denied. Type your question below or tap a quick option.'
+          );
+        } else if (errCode === 'no-speech') {
+          setMicError(
+            isHindi
+              ? 'कोई आवाज़ सुनाई नहीं दी। माइक फिर दबाएं या नीचे लिखें।'
+              : 'No speech detected. Tap the mic to retry or type below.'
+          );
+        } else {
+          setMicError(
+            isHindi
+              ? 'वॉइस सेवा अभी उपलब्ध नहीं है। नीचे टाइप करके पूछें।'
+              : 'Voice capture is unavailable right now. Please type below.'
+          );
+        }
+      };
+
+      recognition.start();
+      recognitionRef.current = recognition;
+      setSpeechSupported(true);
+      setMicError(null);
+      setIsListening(true);
+    } catch {
+      setSpeechSupported(false);
+      setIsListening(false);
+      setMicError(
+        isHindi
+          ? 'इस ब्राउज़र में माइक समर्थन उपलब्ध नहीं है। नीचे लिखकर पूछें।'
+          : 'Speech recognition is unavailable in this browser. Type below instead.'
+      );
     }
   };
 
@@ -40,233 +130,264 @@ export const VoiceQueryModal: React.FC<VoiceQueryModalProps> = ({
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
+      stopRecognition();
       return;
     }
 
-    setIsListening(true);
     setResponseMsg(null);
+    setMicError(null);
+    setManualQuery('');
 
     let introPrompt = '';
     if (context === 'login') {
-      introPrompt = currentLanguage === 'Hindi'
-        ? 'नमस्ते! आप बोल सकते हैं: "किसान", "खरीदार", या अपना फ़ोन नंबर बताएं।'
-        : 'Welcome! You can say: "Farmer", "Buyer", or speak your mobile number.';
-      setTranscript(introPrompt);
+      introPrompt = isHindi
+        ? 'नमस्ते! बोलें या चुनें: "किसान" या "खरीदार"।'
+        : 'Welcome! Speak or tap "Farmer" or "Buyer" to continue.';
     } else if (context === 'vendor') {
-      introPrompt = 'Listening for mandi wholesale rate or bulk pickup inquiry.';
-      setTranscript(introPrompt);
+      introPrompt = isHindi
+        ? 'थोक मंडी भाव या बल्क ऑर्डर के बारे में पूछें।'
+        : 'Ask about mandi wholesale rates or bulk farmer lots.';
     } else {
-      introPrompt = currentLanguage === 'Hindi'
-        ? 'बोलिए, आपकी फसल या खेत में क्या समस्या है?'
-        : 'Please speak: What is the issue with your crop or field?';
-      setTranscript(introPrompt);
+      introPrompt = isHindi
+        ? 'बोलिए, आपकी फसल, मंडी भाव या ऑर्डर में क्या मदद चाहिए?'
+        : 'Speak or type your question about crops, mandi prices, or orders.';
     }
-
+    setTranscript(introPrompt);
     speakText(introPrompt);
+    startRecognition();
 
-    // Try web speech recognition if available in modern browsers/webviews
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (SpeechRecognition) {
-      try {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = false;
-        recognition.interimResults = true;
-        recognition.lang = currentLanguage === 'Hindi' ? 'hi-IN' : 'en-IN';
-
-        recognition.onresult = (event: any) => {
-          const speechResult = event.results[0][0].transcript;
-          setTranscript(speechResult);
-        };
-
-        recognition.onend = () => {
-          setIsListening(false);
-        };
-
-        recognition.onerror = () => {
-          setIsListening(false);
-        };
-
-        recognition.start();
-        recognitionRef.current = recognition;
-      } catch (e) {
-        console.info('[VoiceModal] Native recognition fallback mode active');
-      }
-    }
+    return () => {
+      stopRecognition();
+    };
   }, [isOpen, context, currentLanguage]);
 
-  if (!isOpen) return null;
+  const handleClose = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    stopRecognition();
+    onClose();
+  };
 
-  const handleSimulateAnswer = (customText?: string) => {
-    setIsListening(false);
+  const handleResolveQuery = (customText?: string) => {
+    stopRecognition();
+    const input = (customText ?? manualQuery) || transcript;
+    const lower = input.toLowerCase();
     let reply = '';
-    const input = customText || transcript;
 
     if (context === 'login') {
-      if (input.toLowerCase().includes('kisan') || input.toLowerCase().includes('farmer')) {
-        reply = 'Farmer portal selected! Logging in as Farmer Ramesh Patel.';
+      if (lower.includes('kisan') || lower.includes('farmer') || lower.includes('किसान')) {
+        reply = isHindi
+          ? 'किसान पोर्टल चुना गया! आगे बढ़ रहे हैं।'
+          : 'Farmer portal selected! Switching to Farmer account.';
         onSelectOption?.('farmer');
-      } else if (input.toLowerCase().includes('buyer') || input.toLowerCase().includes('consumer')) {
-        reply = 'Consumer marketplace selected! Logging in as Priya Sharma.';
+      } else if (
+        lower.includes('buyer') ||
+        lower.includes('consumer') ||
+        lower.includes('खरीदार')
+      ) {
+        reply = isHindi
+          ? 'खरीदार बाज़ार चुना गया! आगे बढ़ रहे हैं।'
+          : 'Consumer marketplace selected! Switching to Buyer account.';
         onSelectOption?.('consumer');
       } else {
-        reply = 'Mobile number recognized! Logging you in safely to your farm account.';
+        reply = isHindi
+          ? 'कृपया "मैं किसान हूँ" या "मैं खरीदार हूँ" चुनें।'
+          : 'Please say or tap "I am Farmer" or "I am Buyer".';
       }
+    } else if (
+      lower.includes('price') ||
+      lower.includes('mandi') ||
+      lower.includes('rate') ||
+      lower.includes('भाव') ||
+      lower.includes('मंडी')
+    ) {
+      reply = isHindi
+        ? 'करोंद मंडी (भोपाल) में आज टमाटर ₹32–₹40/किलो और शरबती गेहूं ₹42/किलो पर है।'
+        : 'Bhopal Karond Mandi reference rates today: Tomato ₹32–₹40/kg and Sharbati Wheat ₹42/kg.';
     } else if (context === 'vendor') {
-      reply = 'Tomato wholesale rate is ₹34 per kilogram today in Karond Mandi. 8 farmer crates ready.';
+      reply = isHindi
+        ? 'आज थोक टमाटर ₹34/किलो है और विदिशा से 220 किग्रा ग्रेड-A बैच तैयार है।'
+        : 'Tomato wholesale reference is ₹34/kg today with Grade-A batches available from Vidisha.';
     } else {
-      reply = currentLanguage === 'Hindi'
-        ? 'टमाटर की पत्ती पर अर्ली ब्लाइट फफूंद है। मैन्कोजेब 2 ग्राम प्रति लीटर पानी का छिड़काव करें।'
-        : 'Early blight fungal spots detected. Apply Mancozeb 75% WP spray with bio-stimulant within 3 days.';
+      reply = isHindi
+        ? 'पत्ती पर धब्बों (अर्ली ब्लाइट) के लिए मैन्कोज़ेब 2 ग्राम प्रति लीटर या नीम तेल का छिड़काव करें।'
+        : 'For fungal leaf spots (Early Blight), apply Mancozeb 2g/L or organic Neem oil spray in the evening.';
     }
 
     setResponseMsg(reply);
     speakText(reply);
-    onShowToast('Voice assistance completed 👍');
+    onShowToast(isHindi ? 'आवाज़ सहायता उत्तर तैयार है' : 'Voice reply ready');
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        transition={{ duration: 0.22, ease: 'easeOut' }}
-        className="w-full max-w-sm bg-[var(--cream)] rounded-3xl p-5 border border-white/40 shadow-2xl space-y-4"
-      >
+    <BottomSheetModal
+      isOpen={isOpen}
+      onClose={handleClose}
+      maxWidthClass="sm:max-w-md"
+      ariaLabel="Voice Assistant"
+    >
+      <div className="p-4 sm:p-5 bg-[var(--cream)] space-y-4 overflow-x-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">🎙️</span>
-            <div>
-              <h3 className="font-serif-soil text-sm font-bold text-[var(--text)]">
-                Voice Assistant (बोलकर पूछें)
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#183D2A] text-[#D99B36] flex items-center justify-center shrink-0">
+              <Mic className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-serif-soil text-base font-bold text-[var(--text)] truncate">
+                {isHindi ? 'आवाज़ सहायक' : 'Voice Assistant'}
               </h3>
-              <p className="text-[10px] text-[var(--text3)]">
-                Instant help in {currentLanguage} / English
+              <p className="text-xs text-[var(--text3)] truncate">
+                {currentLanguage} & English
               </p>
             </div>
           </div>
-          <button
-            onClick={() => {
-              if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-              }
-              onClose();
-            }}
-            className="w-8 h-8 rounded-full bg-[var(--cream2)] hover:bg-stone-200 text-[var(--soil)] flex items-center justify-center font-bold text-xs transition-colors cursor-pointer"
+          <TactileButton
+            onClick={handleClose}
+            aria-label="Close voice assistant"
+            className="min-w-[48px] min-h-[48px] rounded-full bg-[var(--cream2)] hover:bg-[var(--border)] text-[var(--text)] flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+              <X className="w-5 h-5" />
+            </motion.span>
+          </TactileButton>
         </div>
 
-        {/* Dynamic Listening Graphic with Framer Motion Concentric Rings & Equalizer Bars */}
-        <div className="bg-gradient-to-b from-amber-50 to-amber-100/60 dark:from-amber-950/40 dark:to-amber-900/30 border border-amber-300 dark:border-amber-700/50 rounded-2xl p-4 text-center space-y-3 relative overflow-hidden">
-          {/* Animated Background Radar Wave */}
-          <div className="relative inline-flex items-center justify-center my-1">
-            {isListening && (
-              <>
-                <motion.span
-                  animate={{ scale: [1, 1.7, 2.2], opacity: [0.6, 0.25, 0] }}
-                  transition={{ repeat: Infinity, duration: 1.8, ease: 'easeOut' }}
-                  className="absolute w-16 h-16 rounded-full bg-amber-400 pointer-events-none"
-                />
-                <motion.span
-                  animate={{ scale: [1, 1.4, 1.9], opacity: [0.7, 0.3, 0] }}
-                  transition={{ repeat: Infinity, duration: 1.8, delay: 0.45, ease: 'easeOut' }}
-                  className="absolute w-16 h-16 rounded-full bg-amber-500 pointer-events-none"
-                />
-              </>
-            )}
-
-            <motion.div
-              animate={isListening ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-              transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-              className="w-16 h-16 rounded-full bg-amber-600 text-white flex items-center justify-center text-2xl shadow-lg relative z-10 transition-transform active:scale-95"
+        {/* Listening Panel */}
+        <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 text-center space-y-3">
+          <div className="flex items-center justify-center gap-3">
+            <TactileButton
+              onClick={() => (isListening ? stopRecognition() : startRecognition())}
+              className={`w-16 h-16 rounded-full flex items-center justify-center shadow-md cursor-pointer ${
+                isListening ? 'bg-[#D99B36] text-[#183D2A]' : 'bg-[#183D2A] text-white'
+              }`}
+              aria-label={isListening ? 'Stop microphone' : 'Start microphone'}
             >
-              <Mic className="w-8 h-8" />
-            </motion.div>
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                {isListening ? <Mic className="w-7 h-7" /> : <MicOff className="w-7 h-7" />}
+              </motion.span>
+            </TactileButton>
           </div>
 
-          {/* Equalizer Sound Wave Animation Bars */}
-          <div className="flex items-center justify-center gap-1.5 h-6 py-1">
+          {/* Active Microphone Waveform */}
+          <div className="flex items-center justify-center gap-1.5 h-6 py-1" aria-hidden="true">
             {[0.4, 0.8, 1.2, 0.6, 1.0, 0.5, 0.9, 0.7].map((factor, idx) => (
               <motion.span
                 key={idx}
-                animate={isListening ? { scaleY: [0.25, factor * 1.5, 0.25] } : { scaleY: 0.25 }}
-                transition={{
-                  repeat: Infinity,
-                  duration: 0.7,
-                  delay: idx * 0.1,
-                  ease: 'easeInOut'
-                }}
-                className="w-1.5 h-5 bg-amber-600 rounded-full origin-center"
+                animate={
+                  isListening && !prefersReducedMotion
+                    ? { scaleY: [0.35, factor * 1.3, 0.35] }
+                    : { scaleY: isListening ? factor : 0.35 }
+                }
+                transition={
+                  isListening && !prefersReducedMotion
+                    ? {
+                        repeat: Infinity,
+                        duration: 0.75,
+                        delay: idx * 0.08,
+                        ease: 'easeInOut'
+                      }
+                    : { duration: 0.15 }
+                }
+                className="w-1.5 h-5 bg-[#347A45] rounded-full origin-center"
               />
             ))}
           </div>
 
-          <div>
-            <div className="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center justify-center gap-1.5">
-              <span>{isListening ? 'Listening to your voice...' : 'Speech Captured'}</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            </div>
-            <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-0.5">
-              Speak naturally in any Indian language
-            </p>
+          <div className="text-sm font-bold text-[var(--text)]">
+            {isListening
+              ? isHindi
+                ? 'माइक सुन रहा है... बोलिए'
+                : 'Listening to your voice...'
+              : micError
+              ? micError
+              : speechSupported
+              ? isHindi
+                ? 'बोलने के लिए माइक दबाएं या नीचे लिखें'
+                : 'Tap mic to speak or type below'
+              : isHindi
+              ? 'इस ब्राउज़र में माइक उपलब्ध नहीं — नीचे टाइप या टैप करें'
+              : 'Mic unavailable — type or tap an option below'}
           </div>
 
-          <div className="text-xs font-medium text-[var(--text)] italic bg-white/80 dark:bg-stone-800/80 rounded-xl p-3 border border-amber-300/40 shadow-inner">
+          <div className="text-sm font-medium text-[var(--text2)] bg-[var(--cream)] rounded-xl p-3 border border-[var(--border)] leading-relaxed">
             "{transcript}"
           </div>
         </div>
 
-        {/* Quick Voice Tap Options for Friendly Usage */}
-        <div className="space-y-1.5">
-          <div className="text-[10px] font-bold text-[var(--text3)] uppercase tracking-wider">
-            Or tap an option directly:
+        {/* Manual Input Fallback */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (manualQuery.trim()) {
+              setTranscript(manualQuery.trim());
+              handleResolveQuery(manualQuery.trim());
+            }
+          }}
+          className="flex gap-2"
+        >
+          <input
+            type="text"
+            value={manualQuery}
+            onChange={(e) => setManualQuery(e.target.value)}
+            placeholder={isHindi ? 'यहाँ लिखकर भी पूछ सकते हैं...' : 'Or type in Hindi / English...'}
+            className="flex-1 min-w-0 min-h-[48px] px-3.5 rounded-xl bg-[var(--white)] border border-[var(--border)] text-sm text-[var(--text)] placeholder-[var(--text3)] outline-none focus:border-[#347A45]"
+          />
+          <TactileButton
+            type="submit"
+            className="min-w-[48px] min-h-[48px] px-3 rounded-xl bg-[#347A45] hover:bg-[#2a6539] text-white flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label="Send query"
+          >
+            <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+              <Send className="w-4 h-4" />
+            </motion.span>
+          </TactileButton>
+        </form>
+
+        {/* Quick Voice Tap Options */}
+        <div className="space-y-2">
+          <div className="text-xs font-bold text-[var(--text3)] uppercase tracking-wider">
+            {isHindi ? 'या सीधे चुनें:' : 'Quick voice shortcuts:'}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
             {context === 'login' ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => handleSimulateAnswer('Farmer login')}
-                  className="px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold hover:bg-emerald-200 transition-all active:scale-95 flex items-center gap-1 cursor-pointer"
+                <TactileButton
+                  onClick={() => handleResolveQuery('Farmer login')}
+                  className="min-h-[48px] px-3 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf2)] border border-[#347A45]/25 text-sm font-bold flex items-center justify-center cursor-pointer"
                 >
-                  <span>👨‍🌾</span>
-                  <span>"I am Farmer"</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSimulateAnswer('Consumer buyer login')}
-                  className="px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold hover:bg-emerald-200 transition-all active:scale-95 flex items-center gap-1 cursor-pointer"
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-block">
+                    {isHindi ? '"मैं किसान हूँ"' : '"I am Farmer"'}
+                  </motion.span>
+                </TactileButton>
+                <TactileButton
+                  onClick={() => handleResolveQuery('Consumer buyer login')}
+                  className="min-h-[48px] px-3 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf2)] border border-[#347A45]/25 text-sm font-bold flex items-center justify-center cursor-pointer"
                 >
-                  <span>🛒</span>
-                  <span>"I am Buyer"</span>
-                </button>
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-block">
+                    {isHindi ? '"मैं खरीदार हूँ"' : '"I am Buyer"'}
+                  </motion.span>
+                </TactileButton>
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={() => handleSimulateAnswer('Tomato disease treatment')}
-                  className="px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold hover:bg-emerald-200 transition-all active:scale-95 flex items-center gap-1 cursor-pointer"
+                <TactileButton
+                  onClick={() => handleResolveQuery('Tomato disease treatment')}
+                  className="min-h-[48px] px-3 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf2)] border border-[#347A45]/25 text-sm font-bold flex items-center justify-center cursor-pointer"
                 >
-                  <span>🍅</span>
-                  <span>"Leaf spot cure"</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSimulateAnswer('Today mandi prices')}
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold hover:bg-amber-200 transition-all active:scale-95 flex items-center gap-1 cursor-pointer"
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-block">
+                    {isHindi ? '"पत्ती धब्बा इलाज"' : '"Leaf spot cure"'}
+                  </motion.span>
+                </TactileButton>
+                <TactileButton
+                  onClick={() => handleResolveQuery('Today mandi prices')}
+                  className="min-h-[48px] px-3 rounded-xl bg-[var(--amber-pale)] text-[var(--amber-dark)] dark:text-[#F3C46D] border border-[#D99B36]/30 text-sm font-bold flex items-center justify-center cursor-pointer"
                 >
-                  <span>📈</span>
-                  <span>"Mandi rates"</span>
-                </button>
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-block">
+                    {isHindi ? '"आज का मंडी भाव"' : '"Mandi rates"'}
+                  </motion.span>
+                </TactileButton>
               </>
             )}
           </div>
@@ -275,28 +396,48 @@ export const VoiceQueryModal: React.FC<VoiceQueryModalProps> = ({
         {/* Spoken Response Box */}
         {responseMsg && (
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/50 rounded-2xl p-3 text-xs text-emerald-950 dark:text-emerald-100 space-y-1"
+            className="bg-[var(--leaf-pale)] border border-[#347A45]/30 rounded-2xl p-3.5 text-sm text-[var(--text)] space-y-1.5"
           >
-            <div className="font-bold flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-              <Volume2 className="w-4 h-4 animate-pulse" />
-              <span>Spoken Reply:</span>
+            <div className="font-bold flex items-center justify-between text-[var(--leaf2)] text-xs">
+              <span className="flex items-center gap-1.5">
+                <Volume2 className="w-4 h-4" />
+                <span>{isHindi ? 'बोला गया उत्तर:' : 'Spoken Reply:'}</span>
+              </span>
+              <TactileButton
+                onClick={() => speakText(responseMsg)}
+                className="min-h-[48px] px-3 inline-flex items-center gap-1.5 rounded-xl hover:bg-[var(--white)]/60 text-xs font-bold cursor-pointer"
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <Volume2 className="w-3.5 h-3.5" />
+                </motion.span>
+                <span className="underline">{isHindi ? 'दोबारा सुनें' : 'Replay'}</span>
+              </TactileButton>
             </div>
-            <p className="leading-relaxed font-medium">{responseMsg}</p>
+            <p className="leading-relaxed font-medium text-sm">{responseMsg}</p>
           </motion.div>
         )}
 
         {/* Main Action Button */}
-        <button
-          onClick={() => handleSimulateAnswer()}
-          className="w-full py-3 rounded-xl text-xs font-bold text-white shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-          style={{ backgroundColor: 'var(--soil)' }}
+        <TactileButton
+          onClick={() => handleResolveQuery()}
+          className="w-full min-h-[48px] px-4 rounded-xl text-sm font-bold text-white bg-[#183D2A] hover:bg-[#23543B] shadow-md flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Sparkles className="w-4 h-4 text-emerald-300" />
-          <span>{isListening ? 'Analyze & Answer My Voice' : 'Ask Another Question'}</span>
-        </button>
-      </motion.div>
-    </div>
+          <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+            <Sparkles className="w-4 h-4 text-[#D99B36]" />
+          </motion.span>
+          <span>
+            {isListening
+              ? isHindi
+                ? 'विश्लेषण करें और उत्तर दें'
+                : 'Analyze & Answer Voice'
+              : isHindi
+              ? 'उत्तर प्राप्त करें'
+              : 'Get Voice Answer'}
+          </span>
+        </TactileButton>
+      </div>
+    </BottomSheetModal>
   );
 };

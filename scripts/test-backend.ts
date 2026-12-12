@@ -220,6 +220,18 @@ async function runTestSuite() {
     }
   });
 
+  // 8b. Security - Tampered JWT Rejected (401)
+  await test('GET /api/admin/stats rejects tampered JWT token (401)', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/stats`, {
+      headers: {
+        Authorization: 'Bearer invalid.tampered.jwt.token'
+      }
+    });
+    if (res.status !== 401 && res.status !== 403) {
+      throw new Error(`Expected 401/403 for tampered token, received ${res.status}`);
+    }
+  });
+
   // 9. AI Crop Doctor Diagnosis API (with base64 leaf data)
   await test('POST /api/diagnosis/scan diagnoses crop disease from leaf photo', async () => {
     // 1x1 transparent png in base64
@@ -238,6 +250,21 @@ async function runTestSuite() {
     const data: any = await res.json();
     if (!data.success || !data.data || !data.data.crop || !data.data.disease) {
       throw new Error(`Crop diagnosis failed: ${JSON.stringify(data)}`);
+    }
+  });
+
+  // 9b. AI Crop Doctor Diagnosis API rejects missing image (400)
+  await test('POST /api/diagnosis/scan rejects request without image (400)', async () => {
+    const res = await fetch(`${baseUrl}/api/diagnosis/scan`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${farmerToken}`
+      },
+      body: JSON.stringify({ cropHint: 'Tomato' })
+    });
+    if (res.status !== 400) {
+      throw new Error(`Expected 400 Bad Request for missing image, received ${res.status}`);
     }
   });
 
@@ -278,6 +305,24 @@ async function runTestSuite() {
     const getData: any = await getRes.json();
     if (!getData.success || !Array.isArray(getData.data) || getData.data.length === 0) {
       throw new Error(`Get reviews failed: ${JSON.stringify(getData)}`);
+    }
+  });
+
+  // 12. Google Cloud Error Reporting Ingestion Route
+  await test('POST /api/errors/report formats and records ReportedErrorEvent', async () => {
+    const res = await fetch(`${baseUrl}/api/errors/report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'TypeError',
+        message: 'Sample telemetry verification exception',
+        source: 'test-suite',
+        stack: 'TypeError: Sample exception\n    at testSuite (/scripts/test-backend.ts:285:10)'
+      })
+    });
+    const data: any = await res.json();
+    if (res.status !== 202 || !data.success || !data.eventTime) {
+      throw new Error(`Error reporting ingestion failed: ${JSON.stringify(data)}`);
     }
   });
 

@@ -1,17 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import jsQR from 'jsqr';
 import {
   Camera,
   X,
   Flashlight,
   CheckCircle2,
-  AlertCircle,
   QrCode,
   Sparkles,
-  RefreshCw
+  RefreshCw,
+  Upload
 } from 'lucide-react';
 import { PRODUCE_TRACEABILITY_DATABASE } from '../data/agriData';
+import { validateAndCompressImage } from '../utils/imageUtils';
 import { ProduceItem } from '../types';
+import {
+  BottomSheetModal,
+  TactileButton,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface CameraQRScannerModalProps {
   isOpen: boolean;
@@ -30,6 +37,7 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const qrFileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
 
@@ -39,7 +47,6 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
   const [scannedResult, setScannedResult] = useState<string | null>(null);
   const [isProcessingScan, setIsProcessingScan] = useState<boolean>(false);
 
-  // Play audio beep on successful QR scan
   const playScanBeep = () => {
     try {
       const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -48,7 +55,7 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime); // High pitch A5
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
         gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
         osc.connect(gain);
@@ -57,7 +64,7 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
         osc.stop(audioCtx.currentTime + 0.16);
       }
     } catch {
-      // Audio context might be restricted before user gesture
+      // ignore restricted audio context
     }
 
     if (navigator.vibrate) {
@@ -65,15 +72,12 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
     }
   };
 
-  // Match raw string to produce ID
   const resolveProduceIdFromQR = (rawText: string): string => {
     const text = rawText.trim().toLowerCase();
 
-    // Check direct produce IDs
     const matchedById = products.find((p) => p.id.toLowerCase() === text);
     if (matchedById) return matchedById.id;
 
-    // Check batch numbers in traceability database
     for (const [pId, trace] of Object.entries(PRODUCE_TRACEABILITY_DATABASE)) {
       if (
         text.includes(trace.batchNumber.toLowerCase()) ||
@@ -84,14 +88,12 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
       }
     }
 
-    // Check crop names
     if (text.includes('tomato')) return 'prod-1';
     if (text.includes('palak') || text.includes('spinach')) return 'prod-2';
     if (text.includes('potato') || text.includes('aloo')) return 'prod-3';
     if (text.includes('onion') || text.includes('pyaaz')) return 'prod-4';
     if (text.includes('wheat') || text.includes('gehun')) return 'prod-6';
 
-    // Fallback to prod-1
     return 'prod-1';
   };
 
@@ -111,16 +113,15 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
       onClose();
       setIsProcessingScan(false);
       setScannedResult(null);
-    }, 900);
+    }, 650);
   };
 
-  // Start device camera
   const startCamera = async () => {
     setErrorMessage(null);
     setHasCameraPermission(null);
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setErrorMessage('Camera access is not supported in this browser environment.');
+      setErrorMessage('Camera access is not supported here. Select a sample crate tag below.');
       setHasCameraPermission(false);
       return;
     }
@@ -138,25 +139,23 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.setAttribute('playsinline', 'true'); // Required for iOS
+        videoRef.current.setAttribute('playsinline', 'true');
         await videoRef.current.play();
         setHasCameraPermission(true);
         startScanningLoop();
       }
     } catch (err: any) {
-      console.warn('Camera stream error:', err);
       setHasCameraPermission(false);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setErrorMessage('Camera permission was denied. Please allow camera access in your browser settings, or use the sample tags below.');
+        setErrorMessage('Camera permission denied. Enable camera access or test using a sample crate tag below.');
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-        setErrorMessage('No camera device detected on this device. You can test by scanning the physical sample tags below.');
+        setErrorMessage('No camera detected on this device. Test using the sample crate tags below.');
       } else {
-        setErrorMessage('Unable to activate camera stream. You can scan using one of the sample crate tags below.');
+        setErrorMessage('Camera preview unavailable. Test using a sample crate tag below.');
       }
     }
   };
 
-  // Stop camera stream
   const stopCamera = () => {
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
@@ -171,7 +170,6 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
     }
   };
 
-  // Toggle flashlight
   const toggleTorch = async () => {
     if (!streamRef.current) return;
     const track = streamRef.current.getVideoTracks()[0];
@@ -186,15 +184,14 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
           setTorchOn(nextState);
           onShowToast(nextState ? 'Flashlight ON' : 'Flashlight OFF');
         } else {
-          onShowToast('Flashlight not supported on this camera');
+          onShowToast('Flashlight not supported on this camera.');
         }
       } catch {
-        onShowToast('Flashlight control unavailable');
+        onShowToast('Flashlight control unavailable.');
       }
     }
   };
 
-  // Continuous frame scanning loop
   const startScanningLoop = () => {
     const scanFrame = () => {
       if (
@@ -219,10 +216,10 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
 
             if (qrCode && qrCode.data) {
               handleValidTagDetected(qrCode.data);
-              return; // Stop animation frame on success
+              return;
             }
           } catch {
-            // Frame processing error; continue loop
+            // continue frame scanning
           }
         }
       }
@@ -244,185 +241,246 @@ export const CameraQRScannerModal: React.FC<CameraQRScannerModalProps> = ({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  const handleQrImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await validateAndCompressImage(file, {
+        maxWidth: 1024,
+        maxHeight: 1024,
+        quality: 0.9
+      });
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width || 640;
+        canvas.height = img.naturalHeight || img.height || 640;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) {
+          setErrorMessage('Could not inspect uploaded image. Try a sample crate tag below.');
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const qrCode = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth'
+        });
+        if (qrCode && qrCode.data) {
+          handleValidTagDetected(qrCode.data);
+        } else {
+          setErrorMessage('No readable QR code found in this photo. Try a clearer photo or pick a sample crate below.');
+          onShowToast('No QR tag detected in uploaded image.');
+        }
+      };
+      img.onerror = () => {
+        setErrorMessage('Could not decode uploaded image.');
+      };
+      img.src = dataUrl;
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Unsupported image format.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleClose = () => {
+    stopCamera();
+    onClose();
+  };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-sm bg-[var(--soil)] text-[#EDD9B8] rounded-3xl border border-white/20 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Modal Header */}
-        <div className="p-3.5 flex items-center justify-between border-b border-white/10 flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <Camera className="w-4 h-4" />
+    <BottomSheetModal
+      isOpen={isOpen}
+      onClose={handleClose}
+      maxWidthClass="sm:max-w-md"
+      ariaLabel="Scan Produce Crate Tag"
+    >
+      <div className="bg-[#183D2A] text-[#F8F6EF] flex flex-col overflow-x-hidden">
+        {/* Header */}
+        <div className="p-4 flex items-center justify-between gap-2 border-b border-white/10 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#347A45] flex items-center justify-center text-[#D99B36] shrink-0">
+              <Camera className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-serif-soil text-sm font-bold text-[#EDD9B8]">
-                Scan Physical Produce Tag
+            <div className="min-w-0">
+              <h3 className="font-serif-soil text-base font-bold text-white truncate">
+                Scan Produce Crate Tag
               </h3>
-              <p className="text-[10px] text-[#EDD9B8]/70">
-                Point camera at crate QR code or label
+              <p className="text-xs text-white/75 truncate">
+                Point camera at crate QR code
               </p>
             </div>
           </div>
 
-          <button
-            onClick={() => {
-              stopCamera();
-              onClose();
-            }}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-[#EDD9B8] flex items-center justify-center text-xs"
+          <TactileButton
+            onClick={handleClose}
+            aria-label="Close QR scanner"
+            className="min-w-[48px] min-h-[48px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+              <X className="w-5 h-5" />
+            </motion.span>
+          </TactileButton>
         </div>
 
-        {/* Viewfinder Area */}
-        <div className="relative w-full aspect-square bg-black overflow-hidden flex items-center justify-center flex-shrink-0">
-          {/* Live Video Feed */}
+        {/* Viewfinder */}
+        <div className="relative w-full aspect-square max-h-72 bg-black overflow-hidden flex items-center justify-center shrink-0">
           <video
             ref={videoRef}
-            className={`w-full h-full object-cover ${
-              hasCameraPermission ? 'block' : 'hidden'
-            }`}
+            className={`w-full h-full object-cover ${hasCameraPermission ? 'block' : 'hidden'}`}
             muted
             playsInline
           />
           <canvas ref={canvasRef} className="hidden" />
 
-          {/* Camera Permission Pending or Denied Fallback Screen */}
+          <input
+            ref={qrFileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/*"
+            onChange={handleQrImageUpload}
+            className="hidden"
+          />
+
           {!hasCameraPermission && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-black/90 space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center text-amber-300">
-                <QrCode className="w-7 h-7 animate-pulse" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-black/90 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-[#D99B36]">
+                <QrCode className="w-6 h-6" />
               </div>
 
               <div className="space-y-1">
-                <p className="font-serif-soil text-sm font-bold text-white">
+                <p className="font-serif-soil text-base font-bold text-white">
                   {errorMessage ? 'Camera Scanner Standby' : 'Connecting to Camera...'}
                 </p>
-                <p className="text-[11px] text-[#EDD9B8]/70 leading-tight">
-                  {errorMessage || 'Requesting device camera permissions to scan crate tags...'}
+                <p className="text-xs sm:text-sm text-white/80 leading-relaxed max-w-xs mx-auto">
+                  {errorMessage || 'Camera access is used only to read produce crate QR tags.'}
                 </p>
               </div>
 
               {errorMessage && (
-                <button
-                  onClick={startCamera}
-                  className="px-3.5 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Retry Camera</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <TactileButton
+                    onClick={startCamera}
+                    className="min-h-[48px] px-4 py-2 rounded-xl bg-[#347A45] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <RefreshCw className="w-4 h-4" />
+                    </motion.span>
+                    <span>Retry Camera</span>
+                  </TactileButton>
+                  <TactileButton
+                    onClick={() => qrFileInputRef.current?.click()}
+                    className="min-h-[48px] px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Upload className="w-4 h-4 text-[#D99B36]" />
+                    </motion.span>
+                    <span>Upload QR Photo</span>
+                  </TactileButton>
+                </div>
               )}
             </div>
           )}
 
-          {/* Scanner Overlay HUD */}
           {hasCameraPermission && (
             <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center p-6">
-              {/* Corner Reticle Box */}
               <div
-                className={`relative w-48 h-48 rounded-2xl transition-all duration-300 border-2 animate-pulse ${
+                className={`relative w-48 h-48 rounded-2xl border-2 transition-all ${
                   scannedResult
-                    ? 'border-emerald-400 bg-emerald-500/20 scale-105'
-                    : 'border-emerald-400/80 bg-transparent shadow-[0_0_15px_rgba(52,211,153,0.3)]'
+                    ? 'border-[#63B376] bg-[#347A45]/25 scale-105'
+                    : 'border-[#D99B36]'
                 }`}
               >
-                {/* 4 Corner Markers */}
-                <div className="absolute -top-1 -left-1 w-5 h-5 border-t-4 border-l-4 border-emerald-400 rounded-tl-lg"></div>
-                <div className="absolute -top-1 -right-1 w-5 h-5 border-t-4 border-r-4 border-emerald-400 rounded-tr-lg"></div>
-                <div className="absolute -bottom-1 -left-1 w-5 h-5 border-b-4 border-l-4 border-emerald-400 rounded-bl-lg"></div>
-                <div className="absolute -bottom-1 -right-1 w-5 h-5 border-b-4 border-r-4 border-emerald-400 rounded-br-lg"></div>
+                <div className="absolute -top-1 -left-1 w-5 h-5 border-t-4 border-l-4 border-[#D99B36] rounded-tl-lg" />
+                <div className="absolute -top-1 -right-1 w-5 h-5 border-t-4 border-r-4 border-[#D99B36] rounded-tr-lg" />
+                <div className="absolute -bottom-1 -left-1 w-5 h-5 border-b-4 border-l-4 border-[#D99B36] rounded-bl-lg" />
+                <div className="absolute -bottom-1 -right-1 w-5 h-5 border-b-4 border-r-4 border-[#D99B36] rounded-br-lg" />
 
-                {/* Laser scan line animation */}
-                {!scannedResult && (
-                  <div className="absolute inset-x-2 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_8px_#34d399] animate-bounce"></div>
-                )}
-
-                {/* Scan Success Indicator */}
                 {scannedResult && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-2">
-                    <CheckCircle2 className="w-10 h-10 text-emerald-300 animate-in zoom-in-75 duration-200" />
-                    <span className="text-[11px] font-extrabold text-white mt-1">
+                    <CheckCircle2 className="w-10 h-10 text-[#63B376]" />
+                    <span className="text-sm font-bold text-white mt-1">
                       Tag Recognized!
                     </span>
                   </div>
                 )}
               </div>
 
-              {/* Status Pill */}
-              <div className="mt-3 px-3 py-1 rounded-full bg-black/60 backdrop-blur-xs border border-white/20 text-[10px] text-emerald-300 font-bold flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                <span>Align SoilChain Tag in frame</span>
+              <div className="mt-3 px-3.5 py-1 rounded-full bg-black/70 border border-white/20 text-xs text-white font-semibold">
+                Align produce QR tag inside frame
               </div>
             </div>
           )}
 
-          {/* Flashlight button */}
           {hasCameraPermission && (
-            <button
+            <TactileButton
               onClick={toggleTorch}
-              className={`absolute bottom-3 right-3 w-9 h-9 rounded-full flex items-center justify-center border transition-all ${
+              className={`absolute bottom-3 right-3 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center border cursor-pointer ${
                 torchOn
-                  ? 'bg-amber-400 text-black border-amber-300'
-                  : 'bg-black/60 text-white/80 border-white/20 hover:bg-black/80'
+                  ? 'bg-[#D99B36] text-[#183D2A] border-[#D99B36]'
+                  : 'bg-black/70 text-white border-white/20 hover:bg-black'
               }`}
               title="Toggle Flashlight"
             >
-              <Flashlight className="w-4 h-4" />
-            </button>
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                <Flashlight className="w-5 h-5" />
+              </motion.span>
+            </TactileButton>
           )}
         </div>
 
-        {/* Physical Tag Selector (Works with or without physical camera) */}
-        <div className="p-3.5 space-y-2.5 bg-[var(--soil2)] flex-1 overflow-y-auto no-scrollbar">
-          <div className="flex items-center justify-between">
-            <div className="text-[11px] font-bold text-[#EDD9B8] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Or Tap a Physical Crate Tag to Test:</span>
+        {/* Sample Crate Tags */}
+        <div className="p-4 space-y-2.5 bg-[#122F20]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-sm font-bold text-[#F8F6EF] flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[#D99B36]" />
+              <span>Test Sample Crate Tags</span>
             </div>
-            <span className="text-[9px] text-[#EDD9B8]/60">5 Live Batches</span>
+            <span className="text-xs text-white/65">Tap to inspect</span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {products.slice(0, 4).map((p) => {
               const trace = PRODUCE_TRACEABILITY_DATABASE[p.id];
               return (
-                <button
+                <TactileButton
                   key={p.id}
                   onClick={() => handleValidTagDetected(trace ? trace.batchNumber : p.id)}
                   disabled={isProcessingScan}
-                  className="w-full p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between text-left transition-all active:scale-[0.98] group"
+                  className="w-full min-h-[54px] p-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">{p.emoji}</span>
-                    <div>
-                      <div className="text-xs font-bold text-white group-hover:text-emerald-300 flex items-center gap-1">
-                        <span>{p.name}</span>
-                        <span className="text-[9px] text-emerald-400 font-mono">
-                          ({trace ? trace.batchNumber : `#BATCH-${p.id}`})
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="text-2xl shrink-0 inline-block">
+                      {p.emoji}
+                    </motion.span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white truncate">
+                        {p.name}{' '}
+                        <span className="text-xs text-[#D99B36] font-mono">
+                          ({trace ? trace.batchNumber : p.id})
                         </span>
                       </div>
-                      <div className="text-[10px] text-[#EDD9B8]/70">
-                        🌱 {p.farmName} · {p.location.split(',')[0]}
+                      <div className="text-xs text-white/75 truncate">
+                        {p.farmName} · {p.location.split(',')[0]}
                       </div>
                     </div>
                   </div>
 
-                  <span className="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                    Scan Tag →
-                  </span>
-                </button>
+                  <motion.span
+                    whileTap={ICON_BOUNCE_WHILE_TAP}
+                    className="px-3 py-1.5 rounded-lg bg-[#347A45] text-white text-xs font-bold shrink-0 inline-block"
+                  >
+                    Open →
+                  </motion.span>
+                </TactileButton>
               );
             })}
           </div>
         </div>
 
-        {/* Footer info */}
-        <div className="p-2.5 bg-[var(--soil)] border-t border-white/10 text-center text-[10px] text-[#EDD9B8]/60">
-          SoilChain cryptographic tags are printed on all farm-gate packaging
+        <div className="p-3 bg-[#183D2A] border-t border-white/10 text-center text-xs text-white/70">
+          SoilChain QR tags verify harvest batch and farm origin
         </div>
       </div>
-    </div>
+    </BottomSheetModal>
   );
 };

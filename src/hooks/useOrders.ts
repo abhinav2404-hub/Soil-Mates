@@ -3,15 +3,51 @@ import { OrderItem } from '../types';
 import { api } from '../services/api';
 import { INITIAL_ORDERS } from '../data/agriData';
 
+const CACHE_KEY = 'soilMatesCachedOrders';
+
+interface CachedOrdersPayload {
+  orders: OrderItem[];
+  lastUpdated: string;
+}
+
+function readCachedOrders(): CachedOrdersPayload | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.orders) && parsed.orders.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read error
+  }
+  return null;
+}
+
+function saveCachedOrders(orders: OrderItem[]): string {
+  const now = new Date().toISOString();
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ orders, lastUpdated: now }));
+  } catch {
+    // Ignore quota failure
+  }
+  return now;
+}
+
 export function useOrders() {
-  const [orders, setOrders] = useState<OrderItem[]>(INITIAL_ORDERS);
+  const cachedInit = readCachedOrders();
+  const [orders, setOrders] = useState<OrderItem[]>(cachedInit?.orders || INITIAL_ORDERS);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isStale, setIsStale] = useState<boolean>(false);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(cachedInit?.lastUpdated || null);
 
   const fetchOrders = useCallback(async () => {
     const token = localStorage.getItem('soilMatesToken');
     if (!token) {
-      setOrders(INITIAL_ORDERS);
+      const cached = readCachedOrders();
+      setOrders(cached?.orders || INITIAL_ORDERS);
+      setIsStale(false);
       setIsLoading(false);
       return;
     }
@@ -86,13 +122,22 @@ export function useOrders() {
           }
         }));
         setOrders(mapped);
+        setIsStale(false);
+        setLastUpdated(saveCachedOrders(mapped));
       } else {
-        setOrders(INITIAL_ORDERS);
+        const cached = readCachedOrders();
+        setOrders(cached?.orders || INITIAL_ORDERS);
+        setIsStale(false);
       }
     } catch (err: any) {
       console.warn('[useOrders] API connection note:', err.message);
       setError(err.message);
-      setOrders(INITIAL_ORDERS);
+      setIsStale(true);
+      const cached = readCachedOrders();
+      setOrders(cached?.orders || INITIAL_ORDERS);
+      if (cached?.lastUpdated) {
+        setLastUpdated(cached.lastUpdated);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -101,6 +146,14 @@ export function useOrders() {
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
+
+  const updateOrders = useCallback((updater: OrderItem[] | ((prev: OrderItem[]) => OrderItem[])) => {
+    setOrders((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveCachedOrders(next);
+      return next;
+    });
+  }, []);
 
   const createOrder = async (orderPayload: {
     items: Array<{ productId: string; quantity: number }>;
@@ -159,8 +212,11 @@ export function useOrders() {
 
   return {
     orders,
+    setOrders: updateOrders,
     isLoading,
     error,
+    isStale,
+    lastUpdated,
     refetch: fetchOrders,
     createOrder,
     updateOrderStatus

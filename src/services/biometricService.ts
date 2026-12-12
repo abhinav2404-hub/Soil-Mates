@@ -74,8 +74,9 @@ class BiometricService {
       };
     } catch (error) {
       console.warn('[BiometricService] Check availability warning:', error);
-      // Fallback for browsers or emulators
-      const savedUserRaw = localStorage.getItem(STORAGE_KEYS.USER);
+      const savedUserRaw =
+        localStorage.getItem(STORAGE_KEYS.BIOMETRIC_SAVED_USER) ||
+        localStorage.getItem(STORAGE_KEYS.USER);
       let savedUser = null;
       if (savedUserRaw) {
         try {
@@ -85,11 +86,17 @@ class BiometricService {
         }
       }
 
+      const hasSavedSession = Boolean(
+        (localStorage.getItem(STORAGE_KEYS.BIOMETRIC_SAVED_TOKEN) ||
+          localStorage.getItem(STORAGE_KEYS.TOKEN)) &&
+          savedUser
+      );
+
       return {
-        isAvailable: true,
-        biometryType: BiometryType.fingerprintAuthentication,
-        typeName: 'Fingerprint',
-        hasSavedSession: Boolean(localStorage.getItem(STORAGE_KEYS.TOKEN) && savedUser),
+        isAvailable: false,
+        biometryType: BiometryType.none,
+        typeName: 'Biometrics',
+        hasSavedSession,
         savedUser
       };
     }

@@ -7,6 +7,7 @@ import {
   LanguageMeta,
   FarmerDispatchOrder
 } from '../types';
+import { AGRI_IMAGES } from '../assets/agriAssets';
 
 export const SUPPORTED_LANGUAGES: LanguageMeta[] = [
   { code: 'Hindi', name: 'Hindi', native: 'हिन्दी' },
@@ -1074,7 +1075,7 @@ export const SAMPLE_CROP_AI_PRESETS = [
     chemicalResidueEst: '0.00 PPM (Bio-neem certified)',
     harvestAdvice: 'Harvest before 10:30 AM to retain skin crispness and lycopene moisture.',
     audioNarrationHindi: 'टमाटर का ग्रेड-ए पाया गया है। आजादपुर और करोंद मंडी का भाव ₹32 है, आप ₹34/किलो पर तुरंत बेच सकते हैं।',
-    imageUrl: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&auto=format&fit=crop&q=80'
+    imageUrl: AGRI_IMAGES.tomatoHarvestCrate
   },
   {
     cropName: 'Organic Palak (Spinach)',
@@ -1091,7 +1092,7 @@ export const SAMPLE_CROP_AI_PRESETS = [
     chemicalResidueEst: '0.00 PPM (Trichoderma organic)',
     harvestAdvice: 'Pack in aerated crates within 2 hours to avoid post-harvest wilting.',
     audioNarrationHindi: 'पालक बिल्कुल ताजा और ग्रेड-ए है। ₹19 प्रति गड्डी पर लिस्ट करने की सिफारिश की जाती है।',
-    imageUrl: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600&auto=format&fit=crop&q=80'
+    imageUrl: AGRI_IMAGES.greenSpinachBunch
   },
   {
     cropName: 'Nashik Red Onion',
@@ -1108,8 +1109,9 @@ export const SAMPLE_CROP_AI_PRESETS = [
     chemicalResidueEst: 'Safe export threshold (0.00 PPM)',
     harvestAdvice: 'Dry cured for 48 hours under shaded tarpaulin before crate bagging.',
     audioNarrationHindi: 'प्याज की गुणवत्ता उत्कृष्ट है। लासलगांव और करोंद मंडी में भारी मांग है, ₹46/किलो पर तत्काल लिस्ट करें।',
-    imageUrl: 'https://images.unsplash.com/photo-1508747703725-719777637510?w=600&auto=format&fit=crop&q=80'
+    imageUrl: AGRI_IMAGES.freshMandiProduce
   }
 ];
+
 
 

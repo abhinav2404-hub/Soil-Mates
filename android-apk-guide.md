@@ -25,13 +25,12 @@ Home Dashboard directly (`s-home`)        Login Screen directly (`s-login`)
 
 ---
 
-## 🛠️ Target Platforms & Architecture (Android 16 & 17 Ready)
+## 🛠️ Target Platforms & Architecture
 
-- **Target SDK**: Android 16 (API Level 36, Baklava) & Android 17 Forward Compatible (API Level 37)
-- **Minimum SDK**: Android 7.0 (API Level 24)
-- **Package Size**: ~32.3 MB standalone package (includes uncompressed offline AgriVision TFLite model weights, APMC mandi database & multi-DEX runtime)
-- **16 KB Memory Page-Size Alignment**: Fully compliant with Android 15, 16, and 17 64-bit kernels (ELF shared libraries `lib/arm64-v8a/*.so` are uncompressed and aligned for zero-overhead direct `mmap`)
-- **Supported ABIs**: `arm64-v8a` (primary), `armeabi-v7a`, `x86_64` (emulators)
+- **Compile SDK**: Android API Level 36
+- **Minimum SDK**: Android 7.0 (API Level 24; Capacitor Chrome/WebView 111+ recommended for CSS/Tailwind v4 features)
+- **Capacitor Version**: Capacitor 8 (`@capacitor/core`, `@capacitor/android`, `@capacitor/app`)
+- **Configuration**: Defined in `capacitor.config.ts` (`androidScheme: 'https'`)
 
 ### Prerequisites for Compiling
 1. **Node.js**: v18+ or v20+
@@ -146,18 +145,32 @@ Point to your hosted URL (e.g. Cloud Run, Railway, Render, VPS):
 VITE_API_BASE_URL=https://your-soilmates-domain.com
 ```
 
-### 3. Cleartext Traffic
-The Android project is pre-configured with `android:usesCleartextTraffic="true"` in `android/app/src/main/AndroidManifest.xml` to allow `http://` API calls during development and testing.
+### 3. Cleartext Traffic (Debug Only)
+Cleartext HTTP traffic (`android:usesCleartextTraffic="true"`) is scoped strictly to `android/app/src/debug/AndroidManifest.xml` for local LAN testing (`debug` builds), while release builds enforce HTTPS via `capacitor.config.ts` and `android/app/src/main/AndroidManifest.xml`.
 
 ---
 
 ## 👆 Biometric (Fingerprint & Face) Authentication
 
-Soil Mates includes native biometric authentication powered by the Capacitor biometric plugin and Android BiometricPrompt APIs:
-1. **Hardware Detection**: Automatically detects device capabilities (Fingerprint, Face Unlock, or Touch ID).
-2. **Instant 1-Tap Unlock**: Mobile users who have previously logged in or chosen "Remember Me" can authenticate via fingerprint sensor without retyping passwords.
-3. **Android Permissions**: `android.permission.USE_BIOMETRIC` and `android.permission.USE_FINGERPRINT` are registered in `AndroidManifest.xml`.
-4. **Fallback Handling**: If biometric scan fails or user cancels, graceful fallback to device PIN/passcode or standard password/OTP is supported.
+Soil Mates integrates native biometric authentication powered by `@aparajita/capacitor-biometric-auth` and Android `BiometricPrompt`:
+1. **Hardware Detection**: Checks real device hardware via `BiometricAuth.checkBiometry()`. On web browsers without native hardware biometrics, biometric unlock is unavailable and password login is used.
+2. **Saved-Session Unlock**: Unlocks only an already-saved authenticated session ("Keep me signed in") after real biometric verification—never bypassing password validation.
+3. **Android Permissions**: `android.permission.USE_BIOMETRIC` and `android.permission.USE_FINGERPRINT` are declared in `AndroidManifest.xml`.
+4. **Fallback Handling**: Cancelled or failed biometric prompts cleanly direct users back to password sign-in.
+
+---
+
+## 🍎 iOS Native Wrapper (macOS + Xcode)
+
+To generate and build the iOS target on macOS:
+```bash
+npm install
+npm run build
+npx cap add ios
+npx cap sync ios
+npx cap open ios
+```
+Configure signing in Xcode and ensure CocoaPods is installed.
 
 ---
 

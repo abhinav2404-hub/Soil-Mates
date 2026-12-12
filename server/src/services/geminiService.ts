@@ -61,10 +61,10 @@ Provide your analysis in structured JSON matching this exact schema:
 - possibleCauses: array of primary causes (fungal spores, excessive humidity, whitefly vector, etc.)
 - treatment: immediate prioritized action steps
 - prevention: cultural / seasonal prevention practices
-- organicTreatment: natural, bio-fungicide, neem oil, or organic treatments
-- chemicalTreatment: specific recommended chemical or fungicide remedies with caution notes
-- whenToConsultExpert: boolean flag indicating if severe or uncertain
-- notes: advisory notes regarding weather, irrigation, and local agricultural university recommendations`;
+- organicTreatment: natural, bio-fungicide, neem oil, or organic treatments with explicit dosage units (e.g., ml/Litre or g/Litre water)
+- chemicalTreatment: specific recommended chemical or fungicide remedies with explicit dosage units (e.g., ml/Litre, g/Litre, and per acre) plus safety caution notes
+- whenToConsultExpert: boolean flag indicating if severe, unclear, or confidence < 0.75
+- notes: advisory screening disclaimer noting this is decision-support only (not a laboratory diagnosis) and advising KVK agronomist confirmation before heavy chemical spraying`;
 
         const response = await this.ai.models.generateContent({
           model: 'gemini-flash-latest',

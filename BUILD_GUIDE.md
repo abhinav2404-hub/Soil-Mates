@@ -11,11 +11,12 @@ This guide provides step-by-step instructions for setting up the Android SDK, co
    - [macOS / Linux Environment Variables](#macos--linux)
 3. [VS Code Terminal Integration & Path Resolution](#3-vs-code-terminal-integration--path-resolution)
 4. [Building the Android APK](#4-building-the-android-apk)
-   - [Method A: Standalone Complete Package Script](#method-a-standalone-complete-package-script)
+   - [Method A: Automated CLI Pipeline (`npm run build:apk`)](#method-a-automated-cli-pipeline-npm-run-buildapk)
    - [Method B: Gradle Release APK (`gradlew assembleRelease`)](#method-b-gradle-release-apk-gradlew-assemblerelease)
    - [Method C: Gradle Debug APK (`gradlew assembleDebug`)](#method-c-gradle-debug-apk-gradlew-assembledebug)
 5. [APK Output Locations](#5-apk-output-locations)
-6. [Troubleshooting Common Build Errors](#6-troubleshooting-common-build-errors)
+6. [Building for iOS (macOS + Xcode)](#6-building-for-ios-macos--xcode)
+7. [Troubleshooting Common Build Errors](#7-troubleshooting-common-build-errors)
 
 ---
 
@@ -123,17 +124,17 @@ VS Code users often encounter path or permission issues when running `./gradlew`
 
 Soil Mates provides automated scripts and direct Gradle commands for compiling APK binaries.
 
-### Method A: Standalone Complete Package Script
-Builds web assets and outputs `SoilMates.apk` in the root directory:
+### Method A: Automated CLI Pipeline (`npm run build:apk`)
+Runs `npm run build`, `npx cap sync android`, and `./android/gradlew assembleDebug` (pass `-- --release` for `assembleRelease`):
 ```bash
 npm run build:apk
 ```
-*Creates a ~32.4 MB standalone APK containing pre-cached web assets, uncompressed 16KB page-aligned 64-bit native libraries, and offline AI models.*
+*Requires JDK 17+ and Android SDK (`ANDROID_HOME`) configured on the build machine.*
 
 ---
 
 ### Method B: Gradle Release APK (`gradlew assembleRelease`)
-Generates a production release APK:
+Generates an unsigned release APK ready for keystore signing:
 
 1. **Quick Single Command**:
    ```bash
@@ -170,18 +171,31 @@ Generates a debug APK for rapid testing:
 
 ## 5. APK Output Locations
 
-After compiling, your APK files will be available at:
+After compiling with Gradle, your real APK files are located at:
 
 | Build Type | Output File Location |
 | :--- | :--- |
-| **Root Downloadable APK** | `/SoilMates.apk` |
-| **Web Asset Download** | `/public/SoilMates.apk` |
-| **Gradle Release APK** | `android/app/build/outputs/apk/release/app-release.apk` |
 | **Gradle Debug APK** | `android/app/build/outputs/apk/debug/app-debug.apk` |
+| **Gradle Release APK** | `android/app/build/outputs/apk/release/app-release-unsigned.apk` |
 
 ---
 
-## 6. Troubleshooting Common Build Errors
+## 6. Building for iOS (macOS + Xcode)
+
+Requires macOS, **Xcode**, and **CocoaPods**:
+
+```bash
+npm install
+npm run build
+npx cap add ios     # First time only
+npx cap sync ios
+npx cap open ios
+```
+Configure your Apple Developer Signing Team inside Xcode (`Signing & Capabilities`) and build onto a physical iPhone or export an `.ipa`.
+
+---
+
+## 7. Troubleshooting Common Build Errors
 
 ### Error: `SDK location not found`
 - **Cause**: Android Gradle plugin cannot locate your SDK directory.
@@ -199,15 +213,11 @@ After compiling, your APK files will be available at:
 
 ### Error: `Unsupported Java version` / `Unsupported class file major version`
 - **Cause**: Your active Java version is older than Java 17 or newer than Java 21.
-- **Fix**: Verify active Java version:
-  ```bash
-  java -version
-  ```
-  Ensure `JAVA_HOME` points to JDK 17 or JDK 21.
+- **Fix**: Verify active Java version with `java -version` and ensure `JAVA_HOME` points to JDK 17 or JDK 21.
 
 ### Error: `Cleartext HTTP traffic not permitted`
-- **Cause**: Device blocking HTTP requests to local dev server (`http://192.168.x.x:3000`).
-- **Fix**: Soil Mates is pre-configured with `android:usesCleartextTraffic="true"` in `android/app/src/main/AndroidManifest.xml`. If connecting to local server, ensure mobile phone and dev computer are on the same Wi-Fi network.
+- **Cause**: Production release builds strictly enforce HTTPS (`capacitor.config.ts`).
+- **Fix**: `android:usesCleartextTraffic="true"` is intentionally restricted to debug builds (`android/app/src/debug/AndroidManifest.xml`) so local `http://192.168.x.x:3000` LAN testing works while release builds remain HTTPS-only.
 
 ---
 

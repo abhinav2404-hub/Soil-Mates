@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -10,8 +11,14 @@ export function usePWAInstall() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const isNativeApp = Capacitor.isNativePlatform();
 
   useEffect(() => {
+    if (isNativeApp) {
+      setIsInstalled(true);
+      return;
+    }
+
     // Detect standalone mode (already installed)
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
@@ -42,10 +49,10 @@ export function usePWAInstall() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
-  }, []);
+  }, [isNativeApp]);
 
   const install = async (): Promise<boolean> => {
-    if (!deferredPrompt) return false;
+    if (isNativeApp || !deferredPrompt) return false;
     try {
       await deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
@@ -61,8 +68,9 @@ export function usePWAInstall() {
   };
 
   return {
-    isInstallable: !!deferredPrompt,
+    isInstallable: !isNativeApp && !!deferredPrompt,
     isInstalled,
+    isNativeApp,
     isIOS,
     isAndroid,
     install

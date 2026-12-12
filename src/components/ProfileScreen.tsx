@@ -1,7 +1,34 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { ScreenId, UserRole, SupportedLanguage } from '../types';
-import { ChevronRight, Fingerprint } from 'lucide-react';
+import { AGRI_IMAGES } from '../assets/agriAssets';
+import {
+  ChevronRight,
+  Fingerprint,
+  Sun,
+  Moon,
+  Globe,
+  HelpCircle,
+  ShieldCheck,
+  Bell,
+  Download,
+  LogOut,
+  Camera,
+  Sprout,
+  Calculator,
+  PackagePlus,
+  Store,
+  TrendingUp
+} from 'lucide-react';
 import { biometricService } from '../services/biometricService';
+import { SafeImage } from './SafeImage';
+import { validateAndCompressImage } from '../utils/imageUtils';
+import {
+  TactileButton,
+  TACTILE_TAP_TRANSITION,
+  TACTILE_WHILE_TAP,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface ProfileScreenProps {
   userRole: UserRole;
@@ -15,6 +42,7 @@ interface ProfileScreenProps {
   onOpenMaterialLister?: () => void;
   onNavigate: (screen: ScreenId) => void;
   onShowToast: (msg: string) => void;
+  onRequestLogout?: () => void;
 }
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
@@ -28,11 +56,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenYieldCalculator,
   onOpenMaterialLister,
   onNavigate,
-  onShowToast
+  onShowToast,
+  onRequestLogout
 }) => {
   const isAdmin = userRole === 'admin';
   const isFarmer = userRole === 'farmer';
   const isVendor = userRole === 'vendor';
+  const isHindi = currentLanguage === 'Hindi';
+
+  const defaultAvatar = isFarmer
+    ? AGRI_IMAGES.farmerProfilePortrait
+    : AGRI_IMAGES.freshMandiProduce;
+
+  const [avatarUrl, setAvatarUrl] = useState<string>(() => {
+    return localStorage.getItem(`soilMatesAvatar_${userRole}`) || defaultAvatar;
+  });
+
+  const [priceAlertEnabled, setPriceAlertEnabled] = useState<boolean>(() => {
+    return localStorage.getItem('soilMatesPriceAlert10Percent') !== '0';
+  });
 
   const name = isAdmin
     ? 'Soil Mates Operations Admin'
@@ -43,426 +85,457 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     : 'Priya Sharma';
 
   const location = isAdmin
-    ? 'Soil Mates Platform HQ, Bhopal'
+    ? 'Platform Operations, Bhopal'
     : isVendor
     ? 'Karond Mandi, Bhopal'
     : isFarmer
     ? 'Vidisha, Madhya Pradesh'
     : 'Arera Colony, Bhopal';
 
-  const badgeText = isAdmin
-    ? '🛡️ Platform Administrator · Level 1'
+  const roleBadge = isAdmin
+    ? isHindi ? 'प्लेटफ़ॉर्म प्रशासक' : 'Platform Administrator'
     : isVendor
-    ? '🏪 Verified Agri Vendor · 4 yrs'
+    ? isHindi ? 'सत्यापित कृषि व्यापारी' : 'Verified Agri Vendor'
     : isFarmer
-    ? '🌱 Verified Farmer · 3 yrs'
-    : '🛒 Verified Consumer Member';
+    ? isHindi ? 'सत्यापित किसान भागीदार' : 'Verified Farmer Partner'
+    : isHindi ? 'बाज़ार खरीदार' : 'Marketplace Buyer';
+
+  const handleAvatarUpload = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp,image/*';
+    input.onchange = async (e: Event) => {
+      const target = e.target as HTMLInputElement;
+      const file = target.files?.[0];
+      if (!file) return;
+      try {
+        const compressedUrl = await validateAndCompressImage(file, {
+          maxWidth: 512,
+          maxHeight: 512,
+          quality: 0.78
+        });
+        try {
+          localStorage.setItem(`soilMatesAvatar_${userRole}`, compressedUrl);
+        } catch {
+          onShowToast(
+            isHindi
+              ? 'डिवाइस स्टोरेज भरा है — केवल इस सत्र के लिए फोटो सेट की गई।'
+              : 'Storage full — photo updated for this session only.'
+          );
+        }
+        setAvatarUrl(compressedUrl);
+        onShowToast(isHindi ? 'प्रोफ़ाइल फ़ोटो अपडेट हो गई।' : 'Profile photo updated.');
+      } catch (err: any) {
+        onShowToast(
+          err?.message ||
+            (isHindi ? 'फ़ोटो प्रोसेस नहीं हो सकी। कृपया दूसरी JPG/PNG चुनें।' : 'Could not load selected image.')
+        );
+      }
+    };
+    input.click();
+  };
+
+  const handleTogglePriceAlert = () => {
+    const next = !priceAlertEnabled;
+    setPriceAlertEnabled(next);
+    localStorage.setItem('soilMatesPriceAlert10Percent', next ? '1' : '0');
+    onShowToast(
+      next
+        ? isHindi
+          ? 'ऐप के भीतर 10% मंडी भाव अंतर हाइलाइट चालू किया गया।'
+          : 'In-app 10% Mandi variance highlight enabled (no push notifications).'
+        : isHindi
+        ? '10% मंडी भाव अंतर हाइलाइट बंद किया गया।'
+        : 'In-app Mandi variance highlight turned off.'
+    );
+  };
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--cream)]">
-      {/* Scrollable Profile Body */}
-      <div className="flex-1 overflow-y-auto no-scrollbar pb-6">
-        {/* Profile Hero */}
-        <div
-          className="p-5 flex items-center gap-3.5 flex-shrink-0 text-white relative"
-          style={{ backgroundColor: 'var(--soil)' }}
-        >
-          <div className="relative group cursor-pointer" onClick={() => {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = 'image/*';
-            input.onchange = (e: any) => {
-              const file = e.target.files?.[0];
-              if (file) {
-                const reader = new FileReader();
-                reader.onload = (evt) => {
-                  const url = evt.target?.result as string;
-                  localStorage.setItem(`soilMatesAvatar_${userRole}`, url);
-                  onShowToast('✨ Profile picture updated successfully!');
-                  window.location.reload();
-                };
-                reader.readAsDataURL(file);
-              }
-            };
-            input.click();
-          }}>
-            <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-[#6BBF6B] shadow-md flex-shrink-0 bg-stone-800 relative">
-              <img
-                src={localStorage.getItem(`soilMatesAvatar_${userRole}`) || (isFarmer ? '/src/assets/images/farmer_profile_portrait_1791568889913.jpg' : '/src/assets/images/fresh_mandi_produce_1791568878402.jpg')}
-                alt={name}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[10px] font-bold text-white">
-                Edit 📷
-              </div>
-            </div>
-          </div>
-
-          <div className="flex-1">
-            <h3 className="font-serif-soil text-lg font-bold text-white flex items-center gap-2">
-              <span>{name}</span>
-              <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-normal">Tap avatar to change photo</span>
-            </h3>
-            <p className="text-[11px] text-stone-200 mt-0.5 font-medium">📍 {location}</p>
-            <div className="mt-1.5 inline-block bg-white/20 rounded-md px-2 py-0.5 text-[9px] text-[#6BBF6B] font-bold">
-              {badgeText}
-            </div>
-          </div>
-        </div>
-
-        {/* 3 Stats Row */}
-        <div className="grid grid-cols-3 bg-[var(--border)] gap-[1px]">
-          <div className="bg-[var(--cream2)] py-3 px-1.5 text-center">
-            <div className="font-serif-soil text-base font-extrabold text-[var(--leaf)]">
-              {isVendor ? '₹4.8L' : isFarmer ? '₹1.2L' : '₹1.4K'}
-            </div>
-            <div className="text-[9px] font-bold text-[var(--text3)] uppercase mt-0.5">
-              {isConsumer(userRole) ? 'SAVED' : 'EARNED APR'}
-            </div>
-          </div>
-
-          <div className="bg-[var(--cream2)] py-3 px-1.5 text-center">
-            <div className="font-serif-soil text-base font-extrabold text-[var(--leaf)]">
-              {isVendor ? '320' : isFarmer ? '148' : '18'}
-            </div>
-            <div className="text-[9px] font-bold text-[var(--text3)] uppercase mt-0.5">
-              ORDERS DONE
-            </div>
-          </div>
-
-          <div className="bg-[var(--cream2)] py-3 px-1.5 text-center">
-            <div className="font-serif-soil text-base font-extrabold text-[var(--leaf)]">
-              4.9★
-            </div>
-            <div className="text-[9px] font-bold text-[var(--text3)] uppercase mt-0.5">
-              RATING
-            </div>
-          </div>
-        </div>
-
-        <div className="h-2 bg-[var(--cream2)]"></div>
-
-        {/* Menu Items List */}
-        <div className="divide-y divide-[var(--leaf-pale)] bg-[var(--white)] border-y border-[var(--border)]">
-          {/* Farmer Logistics Command Center */}
-          {isFarmer && (
-            <div
-              onClick={() => onNavigate('s-farmer')}
-              className="p-3.5 flex items-center gap-3 cursor-pointer bg-emerald-50/50 hover:bg-emerald-100/50 transition-colors"
+    <div className="flex-1 flex flex-col bg-[var(--cream)] text-[var(--text)] overflow-x-hidden">
+      {/* Profile Hero Header */}
+      <div className="bg-[#183D2A] text-white border-b border-white/10">
+        <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <TactileButton
+              onClick={handleAvatarUpload}
+              className="relative w-16 h-16 min-w-[64px] min-h-[64px] rounded-2xl overflow-hidden border-2 border-[#D99B36] shrink-0 group cursor-pointer"
+              title="Change profile picture"
             >
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg flex-shrink-0">
-                🚚
+              <SafeImage src={avatarUrl} alt={name} className="w-full h-full object-cover" fallbackText="👤" />
+              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <Camera className="w-5 h-5 text-white" />
+                </motion.span>
               </div>
-              <div className="flex-1">
-                <h5 className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                  <span>Farmer Logistics & Delivery Boy Hub</span>
-                  <span className="text-[9px] bg-emerald-600 text-white px-1.5 py-0.2 rounded font-extrabold">
-                    ACTIVE
-                  </span>
-                </h5>
-                <p className="text-[10px] text-emerald-800">Track rider coming to farm, OTP handover & destination</p>
-              </div>
-              <ChevronRight className="w-4 h-4 text-emerald-600" />
-            </div>
-          )}
+            </TactileButton>
 
-          {/* AI Yield & Price Prediction Calculator */}
-          {isFarmer && onOpenYieldCalculator && (
-            <div
-              onClick={onOpenYieldCalculator}
-              className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-            >
-              <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center text-lg flex-shrink-0">
-                🔮
-              </div>
-              <div className="flex-1">
-                <h5 className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                  <span>AI Yield & Mandi Price Predictor</span>
-                  <span className="text-[9px] bg-amber-200 text-amber-900 px-1.5 py-0.2 rounded font-bold">
-                    CALCULATOR
-                  </span>
-                </h5>
-                <p className="text-[10px] text-[var(--text3)]">Acreage & variety based harvest volume & price forecast</p>
-              </div>
-              <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[#D99B36]">{roleBadge}</div>
+              <h2 className="font-serif-soil text-xl sm:text-2xl font-bold text-white truncate">{name}</h2>
+              <p className="text-sm text-[#F8F6EF]/80 mt-0.5 truncate">{location}</p>
             </div>
-          )}
-
-          {/* List Food Items & Farm Materials */}
-          {isFarmer && onOpenMaterialLister && (
-            <div
-              onClick={onOpenMaterialLister}
-              className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-            >
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-900 flex items-center justify-center text-lg flex-shrink-0">
-                🧺
-              </div>
-              <div className="flex-1">
-                <h5 className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                  <span>List Food Items & Farm Materials</span>
-                  <span className="text-[9px] bg-emerald-200 text-emerald-900 px-1.5 py-0.2 rounded font-bold">
-                    MARKET
-                  </span>
-                </h5>
-                <p className="text-[10px] text-[var(--text3)]">A2 milk, bilona ghee, chakki flour, bhoosa fodder & compost</p>
-              </div>
-              <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
-            </div>
-          )}
-
-          {/* AI Doctor History */}
-          <div
-            onClick={() => onNavigate('s-ai')}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--leaf-pale)] flex items-center justify-center text-lg flex-shrink-0">
-              🔬
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)]">AI Crop Doctor History</h5>
-              <p className="text-[10px] text-[var(--text3)]">7 leaf diagnoses this month</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
           </div>
 
-          {/* Farm Analytics */}
-          <div
-            onClick={() => onShowToast('Analytics report: Tomato & Palak sales up 24%')}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--leaf-pale)] flex items-center justify-center text-lg flex-shrink-0">
-              📊
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)]">Farm Analytics</h5>
-              <p className="text-[10px] text-[var(--text3)]">Sales trends & AI crop insights</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
-          </div>
-
-          {/* Earnings & Payments */}
-          <div
-            onClick={() => onShowToast('Bank: State Bank of India A/C ****4821 linked with UPI')}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--amber-pale)] flex items-center justify-center text-lg flex-shrink-0">
-              💰
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)]">Earnings & Direct Payouts</h5>
-              <p className="text-[10px] text-[var(--text3)]">SBI ****4821 · UPI verified</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
-          </div>
-
-          {/* My Listings */}
-          <div
-            onClick={() => onNavigate('s-sell')}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--cream2)] flex items-center justify-center text-lg flex-shrink-0">
-              🌾
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)]">My Active Listings</h5>
-              <p className="text-[10px] text-[var(--text3)]">3 active · 12 sold this month</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
-          </div>
-
-          {/* 10% Mandi Price Change Notification Toggle */}
-          <div
+          <TactileButton
             onClick={() => {
-              const current = localStorage.getItem('soilMatesPriceAlert10Percent') === '1';
-              const next = !current;
-              localStorage.setItem('soilMatesPriceAlert10Percent', next ? '1' : '0');
-              onShowToast(
-                next
-                  ? '🔔 10% Mandi Price Alert ON! You will get instant alerts when favorite crop prices change by >10%.'
-                  : '🔕 10% Mandi Price Alert turned off.'
-              );
-              // Force state refresh
-              window.dispatchEvent(new Event('storage'));
-            }}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--amber-pale)] flex items-center justify-center text-lg flex-shrink-0">
-              🔔
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                <span>10% Mandi Price Change Alert</span>
-                <span className="bg-amber-200 text-amber-900 text-[8px] px-1.5 py-0.2 rounded font-extrabold">
-                  NOTIFICATIONS
-                </span>
-              </h5>
-              <p className="text-[10px] text-[var(--text3)]">
-                Alert when favorite crop mandi prices shift by &gt;10%
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-[var(--text3)]">
-                {localStorage.getItem('soilMatesPriceAlert10Percent') !== '0' ? 'ON' : 'OFF'}
-              </span>
-              <div
-                className={`w-11 h-6 rounded-full border transition-colors relative ${
-                  localStorage.getItem('soilMatesPriceAlert10Percent') !== '0'
-                    ? 'bg-amber-500 border-amber-600'
-                    : 'bg-[var(--cream2)] border-[var(--border)]'
-                }`}
-              >
-                <div
-                  className={`w-4 h-4 rounded-full transition-transform absolute top-0.5 ${
-                    localStorage.getItem('soilMatesPriceAlert10Percent') !== '0'
-                      ? 'translate-x-5 bg-white'
-                      : 'translate-x-0.5 bg-[var(--soil3)]'
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Dark Mode Switch */}
-          <div
-            onClick={onToggleDarkMode}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--cream2)] flex items-center justify-center text-lg flex-shrink-0">
-              🌙
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)]">Dark Mode</h5>
-              <p className="text-[10px] text-[var(--text3)]">
-                {isDarkMode ? 'Dark theme active' : 'Light theme active'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-[var(--text3)]">
-                {isDarkMode ? 'ON' : 'OFF'}
-              </span>
-              <div
-                className={`w-11 h-6 rounded-full border transition-colors relative ${
-                  isDarkMode
-                    ? 'bg-[var(--leaf-pale)] border-[var(--leaf2)]'
-                    : 'bg-[var(--cream2)] border-[var(--border)]'
-                }`}
-              >
-                <div
-                  className={`w-4 h-4 rounded-full transition-transform absolute top-0.5 ${
-                    isDarkMode
-                      ? 'translate-x-5 bg-[var(--leaf2)]'
-                      : 'translate-x-0.5 bg-[var(--soil3)]'
-                  }`}
-                ></div>
-              </div>
-            </div>
-          </div>
-
-          {/* Language Switch */}
-          <div
-            onClick={onOpenLanguage}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--leaf-pale)] flex items-center justify-center text-lg flex-shrink-0">
-              🌍
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)]">Language / भाषा</h5>
-              <p className="text-[10px] text-[var(--text3)]">Currently: {currentLanguage}</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
-          </div>
-
-          {/* Help & Support */}
-          <div
-            onClick={onOpenSupport}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[var(--cream2)] flex items-center justify-center text-lg flex-shrink-0">
-              📞
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)]">Help & Support Desk</h5>
-              <p className="text-[10px] text-[var(--text3)]">WhatsApp · 1800-111-SOIL Toll Free</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
-          </div>
-
-          {/* Biometric Security */}
-          <div
-            onClick={async () => {
-              const status = await biometricService.checkAvailability();
-              if (status.isAvailable) {
-                const verified = await biometricService.authenticate(
-                  `Verify ${status.typeName} to manage Soil Mates security`
-                );
-                if (verified) {
-                  onShowToast(`✅ ${status.typeName} verified and active on this device`);
-                } else {
-                  onShowToast('Biometric prompt closed');
-                }
+              if (onRequestLogout) {
+                onRequestLogout();
               } else {
-                onShowToast('Biometrics not available on this device');
+                localStorage.removeItem('soilMatesToken');
+                localStorage.removeItem('soilMatesUser');
+                onShowToast('Signed out of account.');
+                onNavigate('s-login');
               }
             }}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors border-b border-[var(--border)]"
+            className="min-h-[48px] px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-base flex-shrink-0 shadow-xs">
-              <Fingerprint className="w-4 h-4 text-white" />
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                <span>Biometric Security (Fingerprint / Face)</span>
-                <span className="bg-emerald-600 text-white text-[8px] px-1.5 py-0.2 rounded font-extrabold">
-                  ENABLED
-                </span>
-              </h5>
-              <p className="text-[10px] text-[var(--text3)]">1-tap biometric login & Android Keystore protection</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[var(--text3)]" />
-          </div>
-
-          {/* Admin Command Center */}
-          <div
-            onClick={() => onNavigate('s-admin')}
-            className="p-3.5 flex items-center gap-3 cursor-pointer hover:bg-[var(--cream2)] transition-colors bg-purple-500/10 dark:bg-purple-950/30 border-b border-purple-500/20"
-          >
-            <div className="w-8 h-8 rounded-lg bg-purple-700 text-white flex items-center justify-center text-base flex-shrink-0 shadow-xs">
-              🛡️
-            </div>
-            <div className="flex-1">
-              <h5 className="text-xs font-bold text-purple-950 dark:text-purple-200 flex items-center gap-1.5">
-                <span>Admin Command Center</span>
-                <span className="bg-purple-600 text-white text-[8px] px-1.5 py-0.2 rounded font-extrabold">
-                  GOVERNANCE
-                </span>
-              </h5>
-              <p className="text-[10px] text-purple-800 dark:text-purple-300">Live platform metrics, user directory, system health</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-purple-700 dark:text-purple-400" />
-          </div>
+            <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+              <LogOut className="w-4 h-4 text-[#D99B36]" />
+            </motion.span>
+            <span>{isHindi ? 'साइन आउट' : 'Sign Out'}</span>
+          </TactileButton>
         </div>
+      </div>
 
-        {/* Logout Button */}
-        <div className="p-4">
-          <button
-            onClick={() => {
-              localStorage.removeItem('soilMatesToken');
-              localStorage.removeItem('soilMatesUser');
-              onShowToast('Logged out of farm account.');
-              onNavigate('s-login');
-            }}
-            className="w-full py-2.5 rounded-xl border border-[var(--border)] bg-[var(--white)] text-xs font-bold text-[var(--soil2)] hover:bg-[var(--cream2)] shadow-xs transition-colors cursor-pointer"
-          >
-            ← Logout of Account
-          </button>
+      {/* Main Content */}
+      <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 pb-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Column: Account Summary & Shortcuts */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 text-center">
+                <div className="font-serif-soil text-xl font-bold text-[var(--leaf)] tabular-nums">
+                  {isVendor ? '₹4.8L' : isFarmer ? '₹1.2L' : '₹1.4K'}
+                </div>
+                <div className="text-xs font-medium text-[var(--text3)] mt-0.5">
+                  {userRole === 'consumer' || userRole === 'buyer'
+                    ? isHindi ? 'बचत' : 'Saved'
+                    : isHindi ? 'कारोबार' : 'Volume'}
+                </div>
+              </div>
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 text-center">
+                <div className="font-serif-soil text-xl font-bold text-[var(--leaf)] tabular-nums">
+                  {isVendor ? '320' : isFarmer ? '148' : '18'}
+                </div>
+                <div className="text-xs font-medium text-[var(--text3)] mt-0.5">
+                  {isHindi ? 'ऑर्डर' : 'Orders'}
+                </div>
+              </div>
+              <div className="col-span-2 sm:col-span-1 bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 text-center">
+                <div className="font-serif-soil text-xl font-bold text-[var(--amber-dark)] tabular-nums">
+                  4.9★
+                </div>
+                <div className="text-xs font-medium text-[var(--text3)] mt-0.5">
+                  {isHindi ? 'ट्रस्ट स्कोर' : 'Trust Rating'}
+                </div>
+              </div>
+            </div>
+
+            {isFarmer && (
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+                <h3 className="font-serif-soil text-base font-bold text-[var(--text)]">
+                  {isHindi ? 'किसान उपकरण' : 'Farmer Tools'}
+                </h3>
+                <TactileButton
+                  onClick={() => onNavigate('s-farmer')}
+                  className="w-full min-h-[54px] px-3.5 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf)] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                      <Sprout className="w-5 h-5" />
+                    </motion.span>
+                    <span className="truncate">{isHindi ? 'किसान हब और OTP' : 'Farmer Hub & Dispatch OTP'}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
+                </TactileButton>
+                {onOpenYieldCalculator && (
+                  <TactileButton
+                    onClick={onOpenYieldCalculator}
+                    className="w-full min-h-[54px] px-3.5 rounded-xl bg-[var(--cream2)] text-[var(--text)] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                        <Calculator className="w-5 h-5 text-[var(--leaf)]" />
+                      </motion.span>
+                      <span className="truncate">{isHindi ? 'उपज व मूल्य कैलकुलेटर' : 'Yield & Price Calculator'}</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text3)]" />
+                  </TactileButton>
+                )}
+                {onOpenMaterialLister && (
+                  <TactileButton
+                    onClick={onOpenMaterialLister}
+                    className="w-full min-h-[54px] px-3.5 rounded-xl bg-[var(--cream2)] text-[var(--text)] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                        <PackagePlus className="w-5 h-5 text-[#A6701B]" />
+                      </motion.span>
+                      <span className="truncate">{isHindi ? 'डेयरी व सामग्री जोड़ें' : 'List Dairy & Farm Materials'}</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text3)]" />
+                  </TactileButton>
+                )}
+              </div>
+            )}
+
+            {isVendor && (
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+                <h3 className="font-serif-soil text-base font-bold text-[var(--text)]">
+                  {isHindi ? 'विक्रेता उपकरण' : 'Vendor Tools'}
+                </h3>
+                <TactileButton
+                  onClick={() => onNavigate('s-vendor')}
+                  className="w-full min-h-[54px] px-3.5 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf)] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                      <Store className="w-5 h-5" />
+                    </motion.span>
+                    <span className="truncate">{isHindi ? 'विक्रेता खरीद हब' : 'Vendor Procurement Hub'}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
+                </TactileButton>
+                <TactileButton
+                  onClick={() => onNavigate('s-sell')}
+                  className="w-full min-h-[54px] px-3.5 rounded-xl bg-[var(--cream2)] text-[var(--text)] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                      <PackagePlus className="w-5 h-5 text-[#A6701B]" />
+                    </motion.span>
+                    <span className="truncate">{isHindi ? 'नई लिस्टिंग बनाएं' : 'Add Store Listing'}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text3)]" />
+                </TactileButton>
+                <TactileButton
+                  onClick={() => onNavigate('s-market')}
+                  className="w-full min-h-[54px] px-3.5 rounded-xl bg-[var(--cream2)] text-[var(--text)] text-sm font-bold flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                      <TrendingUp className="w-5 h-5 text-[var(--leaf)]" />
+                    </motion.span>
+                    <span className="truncate">{isHindi ? 'मंडी भाव बोर्ड' : 'Live Mandi Rates'}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text3)]" />
+                </TactileButton>
+              </div>
+            )}
+
+            {onOpenInstallModal && (
+              <div className="bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+                <h3 className="font-serif-soil text-base font-bold text-[var(--text)]">
+                  {isHindi ? 'मोबाइल ऐप इंस्टॉल व बिल्ड' : 'Mobile App & Offline Install'}
+                </h3>
+                <p className="text-sm text-[var(--text3)]">
+                  {isHindi
+                    ? 'होम स्क्रीन पर ऐप इंस्टॉल करें या Android APK बिल्ड निर्देश देखें।'
+                    : 'Install on your home screen or view Android APK build instructions.'}
+                </p>
+                <TactileButton
+                  onClick={onOpenInstallModal}
+                  className="w-full min-h-[50px] px-4 rounded-xl bg-[#183D2A] hover:bg-[#347A45] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                    <Download className="w-4 h-4 text-[#D99B36]" />
+                  </motion.span>
+                  <span>{isHindi ? 'ऐप इंस्टॉल व APK गाइड खोलें' : 'Open App Install & APK Guide'}</span>
+                </TactileButton>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Large Simple List Rows with Icons */}
+          <div className="lg:col-span-7 bg-[var(--white)] border border-[var(--border)] rounded-2xl divide-y divide-[var(--border)] overflow-hidden">
+            {/* Language Switcher */}
+            <motion.button
+              type="button"
+              whileTap={TACTILE_WHILE_TAP}
+              transition={TACTILE_TAP_TRANSITION}
+              onClick={onOpenLanguage}
+              className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--cream2)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <motion.div
+                  whileTap={ICON_BOUNCE_WHILE_TAP}
+                  className="w-10 h-10 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf)] flex items-center justify-center shrink-0"
+                >
+                  <Globe className="w-5 h-5" />
+                </motion.div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--text)]">
+                    {isHindi ? 'भाषा चुनें (Language)' : 'Language / भाषा'}
+                  </div>
+                  <div className="text-sm text-[var(--text3)] truncate">Active: {currentLanguage}</div>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-[var(--text3)] shrink-0" />
+            </motion.button>
+
+            {/* Theme Preference */}
+            <motion.button
+              type="button"
+              whileTap={TACTILE_WHILE_TAP}
+              transition={TACTILE_TAP_TRANSITION}
+              onClick={onToggleDarkMode}
+              className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--cream2)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <motion.div
+                  whileTap={ICON_BOUNCE_WHILE_TAP}
+                  className="w-10 h-10 rounded-xl bg-[var(--amber-pale)] text-[#A6701B] dark:text-[#F3C46D] flex items-center justify-center shrink-0"
+                >
+                  {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                </motion.div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--text)]">
+                    {isHindi ? 'थीम (लाइट / डार्क)' : 'Appearance Theme'}
+                  </div>
+                  <div className="text-sm text-[var(--text3)] truncate">
+                    {isDarkMode ? 'Dark Theme Enabled' : 'Warm Cream Light Theme'}
+                  </div>
+                </div>
+              </div>
+              <span className="text-sm font-bold text-[var(--leaf)] shrink-0">
+                {isDarkMode ? 'Dark' : 'Light'}
+              </span>
+            </motion.button>
+
+            {/* Price Alert Preference */}
+            <motion.button
+              type="button"
+              whileTap={TACTILE_WHILE_TAP}
+              transition={TACTILE_TAP_TRANSITION}
+              onClick={handleTogglePriceAlert}
+              className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--cream2)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <motion.div
+                  whileTap={ICON_BOUNCE_WHILE_TAP}
+                  className="w-10 h-10 rounded-xl bg-[var(--amber-pale)] text-[#A6701B] dark:text-[#F3C46D] flex items-center justify-center shrink-0"
+                >
+                  <Bell className="w-5 h-5" />
+                </motion.div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--text)]">
+                    {isHindi ? 'मंडी 10% अंतर हाइलाइट' : 'Mandi 10% Variance Highlight'}
+                  </div>
+                  <div className="text-sm text-[var(--text3)]">
+                    {isHindi
+                      ? 'केवल ऐप के भीतर हाइलाइट — पुश अलर्ट सक्रिय नहीं हैं'
+                      : 'In-app highlight only — push alerts not active'}
+                  </div>
+                </div>
+              </div>
+              <span
+                className={`text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 ${
+                  priceAlertEnabled
+                    ? 'bg-[var(--leaf-pale)] text-[var(--leaf)]'
+                    : 'bg-[var(--cream2)] text-[var(--text3)]'
+                }`}
+              >
+                {priceAlertEnabled ? 'ON' : 'OFF'}
+              </span>
+            </motion.button>
+
+            {/* Biometric Security */}
+            <motion.button
+              type="button"
+              whileTap={TACTILE_WHILE_TAP}
+              transition={TACTILE_TAP_TRANSITION}
+              onClick={async () => {
+                const status = await biometricService.checkAvailability();
+                if (status.isAvailable) {
+                  const verified = await biometricService.authenticate(
+                    `Verify ${status.typeName} for Soil Mates security`
+                  );
+                  onShowToast(
+                    verified ? `${status.typeName} verified on this device.` : 'Biometric prompt closed.'
+                  );
+                } else {
+                  onShowToast('Biometrics unavailable on this browser.');
+                }
+              }}
+              className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--cream2)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <motion.div
+                  whileTap={ICON_BOUNCE_WHILE_TAP}
+                  className="w-10 h-10 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf)] flex items-center justify-center shrink-0"
+                >
+                  <Fingerprint className="w-5 h-5" />
+                </motion.div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--text)]">
+                    {isHindi ? 'फिंगरप्रिंट और लॉक सुरक्षा' : 'Biometric Security'}
+                  </div>
+                  <div className="text-sm text-[var(--text3)] truncate">
+                    {isHindi ? 'फ़िंगरप्रिंट या फ़ेस लॉक जांचें' : 'Verify fingerprint or face lock'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-[var(--text3)] shrink-0" />
+            </motion.button>
+
+            {/* Support Desk */}
+            <motion.button
+              type="button"
+              whileTap={TACTILE_WHILE_TAP}
+              transition={TACTILE_TAP_TRANSITION}
+              onClick={onOpenSupport}
+              className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--cream2)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <motion.div
+                  whileTap={ICON_BOUNCE_WHILE_TAP}
+                  className="w-10 h-10 rounded-xl bg-[var(--cream2)] text-[var(--text2)] flex items-center justify-center shrink-0"
+                >
+                  <HelpCircle className="w-5 h-5" />
+                </motion.div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--text)]">
+                    {isHindi ? 'किसान सहायता डेस्क' : 'Farmer Help & Support'}
+                  </div>
+                  <div className="text-sm text-[var(--text3)] truncate">
+                    {isHindi ? 'टोल-फ़्री मदद और सामान्य प्रश्न' : 'Helpline 1800-111-SOIL & FAQs'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-[var(--text3)] shrink-0" />
+            </motion.button>
+
+            {/* Admin Command Center Shortcut — STRICTLY visible ONLY to Admins */}
+            {isAdmin && (
+              <motion.button
+                type="button"
+                whileTap={TACTILE_WHILE_TAP}
+                transition={TACTILE_TAP_TRANSITION}
+                onClick={() => onNavigate('s-admin')}
+                className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--cream2)] cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <motion.div
+                    whileTap={ICON_BOUNCE_WHILE_TAP}
+                    className="w-10 h-10 rounded-xl bg-[#183D2A] text-[#D99B36] flex items-center justify-center shrink-0"
+                  >
+                    <ShieldCheck className="w-5 h-5" />
+                  </motion.div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[var(--text)]">
+                      {isHindi ? 'एडमिन कमांड सेंटर' : 'Admin Command Center'}
+                    </div>
+                    <div className="text-sm text-[var(--text3)] truncate">
+                      {isHindi ? 'प्लेटफ़ॉर्म स्वास्थ्य और APK एक्सपोर्ट' : 'Platform health, catalog & IDE'}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[var(--text3)] shrink-0" />
+              </motion.button>
+            )}
+          </div>
         </div>
       </div>
     </div>
   );
 };
-
-function isConsumer(role: UserRole): boolean {
-  return role === 'consumer' || role === 'buyer';
-}

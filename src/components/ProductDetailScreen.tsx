@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ProduceItem, ScreenId, VendorReview } from '../types';
+import { ProduceItem, ScreenId, VendorReview, SupportedLanguage } from '../types';
+import { getProduceImage } from '../assets/agriAssets';
 import { PriceTrendChart } from './PriceTrendChart';
 import {
   ArrowLeft,
@@ -10,13 +11,22 @@ import {
   MessageSquarePlus,
   ThumbsUp,
   CheckCircle2,
-  Award,
-  ChevronRight
+  ChevronRight,
+  Minus,
+  Plus,
+  MapPin,
+  ShoppingCart
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import {
+  TactileButton,
+  TactileCard,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface ProductDetailScreenProps {
   product: ProduceItem;
+  currentLanguage?: SupportedLanguage;
   onNavigate: (screen: ScreenId) => void;
   onAddToCart: (product: ProduceItem, quantity: number) => void;
   onOpenFarmerChat: (farmName: string) => void;
@@ -31,6 +41,7 @@ interface ProductDetailScreenProps {
 
 export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   product,
+  currentLanguage = 'English',
   onNavigate,
   onAddToCart,
   onOpenFarmerChat,
@@ -38,27 +49,23 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   onOpenQRScanner,
   onOpenVendorReviews,
   reviews,
-  onAddReview,
-  onHelpfulClick,
-  onShowToast
+  onHelpfulClick
 }) => {
   const [quantity, setQuantity] = useState<number>(2);
+  const [imgFailed, setImgFailed] = useState<boolean>(false);
+  const isHindi = currentLanguage === 'Hindi';
 
   const handleIncrement = () => {
-    if (quantity < product.availableKg) {
-      setQuantity((prev) => prev + 1);
-    }
+    if (quantity < product.availableKg) setQuantity((prev) => prev + 1);
   };
 
   const handleDecrement = () => {
-    if (quantity > 1) {
-      setQuantity((prev) => prev - 1);
-    }
+    if (quantity > 1) setQuantity((prev) => prev - 1);
   };
 
   const totalPrice = product.pricePerKg * quantity;
+  const photo = getProduceImage(product.id, product.name, product.category);
 
-  // Filter reviews for this specific product or farmer
   const productReviews = reviews.filter(
     (r) =>
       r.produceId === product.id ||
@@ -74,340 +81,333 @@ export const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       : product.rating.toFixed(1);
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--cream)]">
-      {/* Back Header */}
-      <div
-        className="px-4 py-3 flex items-center justify-between flex-shrink-0 text-white"
-        style={{ backgroundColor: 'var(--soil)' }}
-      >
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => onNavigate('s-home')}
-            className="text-white hover:text-stone-200 p-1 transition-transform active:scale-95 cursor-pointer"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <h3 className="font-serif-soil text-base font-bold text-white">
-            Product Details
-          </h3>
-        </div>
+    <div className="flex-1 flex flex-col bg-[var(--cream)] text-[var(--text)] overflow-x-hidden">
+      {/* Top Bar */}
+      <div className="bg-[#183D2A] text-white border-b border-white/10">
+        <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <TactileButton
+              onClick={() => onNavigate('s-home')}
+              className="min-h-[48px] min-w-[48px] rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0"
+              aria-label="Back to Marketplace"
+            >
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                <ArrowLeft className="w-4 h-4" />
+              </motion.span>
+            </TactileButton>
+            <div className="min-w-0">
+              <h1 className="font-serif-soil text-lg sm:text-xl font-bold text-white truncate">
+                {product.name}
+              </h1>
+              <p className="text-xs text-[#F8F6EF]/80 truncate">
+                {product.farmName} · {product.location}
+              </p>
+            </div>
+          </div>
 
-        {/* Quick Camera QR Scan Button */}
-        {onOpenQRScanner && (
-          <button
-            onClick={onOpenQRScanner}
-            className="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 border border-white/25 text-white text-[10px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="Scan Physical Crate Tag with Camera"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span>Scan Tag</span>
-          </button>
-        )}
+          {onOpenQRScanner && (
+            <TactileButton
+              onClick={onOpenQRScanner}
+              className="min-h-[48px] px-3.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                <Camera className="w-4 h-4 text-[#D99B36]" />
+              </motion.span>
+              <span>{isHindi ? 'स्कैन' : 'Scan'}</span>
+            </TactileButton>
+          )}
+        </div>
       </div>
 
-      {/* Main Body */}
-      <div className="flex-1 overflow-y-auto no-scrollbar pb-6">
-        {/* Visual Hero */}
-        <div className="bg-[var(--leaf-pale)] h-44 flex items-center justify-center text-8xl relative border-b border-[var(--border)]">
-          <span>{product.emoji}</span>
-          <div className="absolute top-3 right-3 flex flex-col gap-1">
-            {product.isOrganic && (
-              <span className="bg-[var(--amber-pale)] text-[var(--amber)] text-[9px] font-extrabold px-2 py-0.5 rounded-full border border-[var(--amber)]/30 shadow-xs">
-                ORGANIC
-              </span>
-            )}
-            <span className="bg-[var(--leaf-pale)] text-[var(--leaf2)] text-[9px] font-extrabold px-2 py-0.5 rounded-full border border-[var(--leaf2)]/30 shadow-xs">
-              {product.grade}
-            </span>
-          </div>
-        </div>
-
-        {/* Content Container */}
-        <div className="p-4 space-y-3.5">
-          {/* Title & Badge */}
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif-soil text-xl font-extrabold text-[var(--text)]">
-              {product.name}
-            </h2>
-            {product.isFreshToday && (
-              <span className="bg-[var(--leaf-pale)] text-[var(--leaf2)] text-[10px] font-bold px-2 py-0.5 rounded-md">
-                ✓ Fresh Today
-              </span>
-            )}
-          </div>
-
-          {/* Farm Location & Rating Trigger */}
-          <div
-            onClick={() => onOpenVendorReviews?.(product)}
-            className="bg-[var(--white)] rounded-2xl p-3 border border-[var(--border)] cursor-pointer hover:border-[var(--leaf)] transition-colors shadow-xs group"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-xs font-bold text-[var(--text)] group-hover:text-[var(--leaf2)] flex items-center gap-1.5">
-                  <span>🌱 {product.farmName}</span>
-                  {product.farmerAadhaarVerified && (
-                    <span className="bg-emerald-100 text-emerald-800 text-[9px] px-1 py-0.2 rounded font-extrabold flex items-center gap-0.5">
-                      <ShieldCheck className="w-2.5 h-2.5" />
-                      Aadhaar Verified
-                    </span>
-                  )}
-                </div>
-                <div className="text-[10px] text-[var(--text3)] mt-0.5">
-                  📍 {product.location}
-                </div>
-              </div>
-
-              <ChevronRight className="w-4 h-4 text-[var(--text3)] group-hover:translate-x-0.5 transition-transform" />
-            </div>
-
-            {/* Star Rating & Trust Row */}
-            <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--leaf-pale)]/50">
-              <div className="flex items-center gap-1">
-                <div className="flex text-amber-500 text-xs">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Star
-                      key={s}
-                      className={`w-3 h-3 ${
-                        s <= Math.round(Number(avgRating))
-                          ? 'fill-amber-400 text-amber-500'
-                          : 'text-gray-300'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="text-xs font-extrabold text-[var(--text)]">
-                  {avgRating}
-                </span>
-                <span className="text-[10px] text-[var(--text3)]">
-                  ({reviewsCount} reviews)
-                </span>
-              </div>
-
-              <div className="ml-auto text-[9px] font-extrabold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded-md">
-                {product.vendorTrustScore || 98}% Trust Index
-              </div>
-            </div>
-          </div>
-
-          {/* Metric Stats Cards */}
-          <div className="bg-[var(--cream2)] rounded-2xl p-3 border border-[var(--border)] grid grid-cols-3 gap-2 text-center shadow-xs">
-            <div>
-              <div className="text-[10px] text-[var(--text3)] uppercase">Price / {product.unit}</div>
-              <div className="font-serif-soil text-lg font-extrabold text-[var(--leaf)] mt-0.5">
-                ₹{product.pricePerKg}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-[var(--text3)] uppercase">Available</div>
-              <div className="font-serif-soil text-lg font-extrabold text-[var(--text)] mt-0.5">
-                {product.availableKg} {product.unit}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-[var(--text3)] uppercase">Delivery ETA</div>
-              <div className="font-serif-soil text-base font-extrabold text-[var(--amber)] mt-0.5 flex items-center justify-center gap-1">
-                <Truck className="w-3.5 h-3.5" />
-                <span>{product.deliveryHours} hrs</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Description */}
-          <div className="text-xs text-[var(--text2)] leading-relaxed bg-[var(--white)] rounded-xl p-3 border border-[var(--border)]">
-            {product.description}
-          </div>
-
-          {/* 7-Day Price Trend Chart */}
-          <PriceTrendChart product={product} />
-
-          {/* Blockchain Traceability Card with Physical QR Tag Scanner */}
-          <div className="bg-[var(--leaf-pale)] rounded-2xl p-3.5 border border-[rgba(45,106,45,0.2)] space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[var(--leaf2)]">
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                <span>📋 Blockchain Produce Traceability</span>
-              </div>
-              <span className="text-[9px] font-mono bg-white/60 px-1.5 py-0.5 rounded text-emerald-900 font-bold">
-                SoilChain V2
-              </span>
-            </div>
-
-            <div className="text-[11px] text-[var(--text2)] space-y-1 leading-relaxed">
-              <div>🧑‍🌾 <strong>Farmer:</strong> {product.farmName} · Aadhaar Verified ✓</div>
-              <div>📍 <strong>Origin:</strong> {product.location}</div>
-              <div>📅 <strong>Harvested:</strong> {product.harvestTime} · {product.grade}</div>
-              <div>🔬 <strong>Chemical Residue:</strong> 0.00 PPM (Lab Tested Zero Pesticide)</div>
-              <div>❄️ <strong>Cold Chain:</strong> Monitored &lt; 14°C reefer transit</div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                onClick={() => onOpenOriginModal?.(product.id)}
-                className="py-2 px-2.5 rounded-xl bg-white border border-[var(--leaf2)]/40 text-[var(--leaf2)] text-[11px] font-bold shadow-xs hover:bg-[var(--leaf2)] hover:text-white transition-all flex items-center justify-center gap-1 active:scale-[0.98]"
-              >
-                <span>View Blockchain Trail →</span>
-              </button>
-
-              {onOpenQRScanner && (
-                <button
-                  onClick={onOpenQRScanner}
-                  className="py-2 px-2.5 rounded-xl bg-[var(--soil)] text-[#EDD9B8] text-[11px] font-bold shadow-xs hover:bg-[var(--soil2)] transition-all flex items-center justify-center gap-1.5 active:scale-[0.98]"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>Scan Crate Tag</span>
-                </button>
+      {/* Main Content */}
+      <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+          {/* Left Column */}
+          <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+            <div className="rounded-2xl bg-[var(--leaf-pale)] border border-[var(--border)] overflow-hidden relative h-56 sm:h-80 flex items-center justify-center">
+              {photo && !imgFailed ? (
+                <img
+                  src={photo}
+                  alt={product.name}
+                  onError={() => setImgFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-7xl select-none">{product.emoji}</span>
               )}
+              <div className="absolute top-3 left-3 flex gap-2">
+                {product.isOrganic && (
+                  <span className="px-2.5 py-1 rounded-lg bg-[#183D2A]/90 text-white text-xs font-bold">
+                    {isHindi ? 'जैविक' : 'Organic'}
+                  </span>
+                )}
+                <span className="px-2.5 py-1 rounded-lg bg-[#D99B36] text-[#183D2A] text-xs font-bold">
+                  {product.grade}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-[var(--white)] rounded-2xl p-4 sm:p-5 border border-[var(--border)] space-y-2">
+              <h2 className="font-serif-soil text-base font-bold text-[var(--text)]">
+                {isHindi ? 'फसल विवरण' : 'Harvest Details'}
+              </h2>
+              <p className="text-sm text-[var(--text2)] leading-relaxed">{product.description}</p>
+            </div>
+
+            <PriceTrendChart product={product} />
+
+            {/* Origin & Traceability */}
+            <div className="bg-[var(--leaf-pale)] rounded-2xl p-4 sm:p-5 border border-[var(--border)] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
+                  <ShieldCheck className="w-4 h-4 text-[var(--leaf)] shrink-0" />
+                  <span>{isHindi ? 'उत्पत्ति और गुणवत्ता' : 'Origin & Quality Record'}</span>
+                </div>
+                <span className="text-xs font-mono text-[var(--leaf)] font-bold shrink-0">
+                  {product.harvestTime}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-[var(--text2)]">
+                <div>Farmer: <strong>{product.farmName}</strong></div>
+                <div>Origin: <strong>{product.location}</strong></div>
+                <div>Grade: <strong>{product.grade}</strong></div>
+                <div>Trust Score: <strong>{product.vendorTrustScore || 96}%</strong></div>
+              </div>
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5 pt-1">
+                <TactileButton
+                  onClick={() => onOpenOriginModal?.(product.id)}
+                  className="min-h-[48px] px-4 rounded-xl bg-[var(--white)] border border-[var(--border)] text-sm font-bold text-[var(--text)] hover:bg-[var(--cream2)] cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                    <ShieldCheck className="w-4 h-4 text-[var(--leaf)]" />
+                  </motion.span>
+                  <span>{isHindi ? 'उत्पत्ति प्रमाणपत्र देखें' : 'Origin Certificate'}</span>
+                </TactileButton>
+                {onOpenQRScanner && (
+                  <TactileButton
+                    onClick={onOpenQRScanner}
+                    className="min-h-[48px] px-4 rounded-xl bg-[#183D2A] text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Camera className="w-4 h-4 text-[#D99B36]" />
+                    </motion.span>
+                    <span>{isHindi ? 'बैच टैग स्कैन' : 'Scan Batch Tag'}</span>
+                  </TactileButton>
+                )}
+              </div>
+            </div>
+
+            {/* Farmer Reviews */}
+            <div className="bg-[var(--white)] rounded-2xl p-4 sm:p-5 border border-[var(--border)] space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-serif-soil text-base font-bold text-[var(--text)] flex items-center gap-2">
+                    <Star className="w-4 h-4 fill-[#D99B36] text-[#D99B36]" />
+                    <span>{isHindi ? `समीक्षाएं (${reviewsCount})` : `Reviews (${reviewsCount})`}</span>
+                  </h3>
+                  <p className="text-xs text-[var(--text3)]">
+                    {isHindi ? 'सत्यापित खरीदार प्रतिक्रिया' : 'Verified buyer feedback'}
+                  </p>
+                </div>
+                <TactileButton
+                  onClick={() => onOpenVendorReviews?.(product)}
+                  className="min-h-[48px] px-3 rounded-xl text-xs font-bold text-[var(--leaf)] hover:bg-[var(--leaf-pale)] cursor-pointer shrink-0 flex items-center gap-1"
+                >
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                    <Star className="w-3.5 h-3.5 fill-[#D99B36] text-[#D99B36]" />
+                  </motion.span>
+                  <span>{isHindi ? 'सभी देखें' : 'See All'}</span>
+                </TactileButton>
+              </div>
+
+              <div className="space-y-3">
+                {productReviews.slice(0, 2).map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="p-3.5 rounded-xl bg-[var(--cream2)] border border-[var(--border)] space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-[var(--text)]">{rev.reviewerName}</span>
+                        {rev.verifiedBuyer && (
+                          <span className="text-xs text-[var(--leaf)] font-bold inline-flex items-center gap-0.5">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Verified
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            className={`w-3.5 h-3.5 ${
+                              s <= rev.rating ? 'fill-[#D99B36] text-[#D99B36]' : 'text-[var(--border)]'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-sm text-[var(--text2)]">"{rev.comment}"</p>
+                    <div className="flex items-center justify-between text-xs text-[var(--text3)]">
+                      <span>{rev.reviewerLocation} · {rev.date}</span>
+                      <TactileButton
+                        onClick={() => onHelpfulClick(rev.id)}
+                        className="min-h-[48px] px-3 rounded-xl inline-flex items-center gap-1.5 font-bold hover:text-[var(--leaf)] cursor-pointer"
+                      >
+                        <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                          <ThumbsUp className="w-3.5 h-3.5" />
+                        </motion.span>
+                        <span>{rev.helpfulCount}</span>
+                      </TactileButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <TactileButton
+                onClick={() => onOpenVendorReviews?.(product)}
+                className="w-full min-h-[48px] rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf)] border border-[#347A45]/25 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <MessageSquarePlus className="w-4 h-4" />
+                </motion.span>
+                <span>{isHindi ? 'किसान को रेटिंग दें' : 'Rate Farmer & Review'}</span>
+              </TactileButton>
             </div>
           </div>
 
-          {/* VENDOR REVIEWS & RATINGS PREVIEW SECTION */}
-          <div className="bg-[var(--white)] rounded-2xl p-3.5 border border-[var(--border)] shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
+          {/* Right Column: Purchase Panel */}
+          <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+            <div className="bg-[var(--white)] rounded-2xl p-4 sm:p-6 border border-[var(--border)] shadow-sm space-y-4 sm:space-y-5">
               <div>
-                <h4 className="font-serif-soil text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                  <span>Farmer Rating & Reviews ({reviewsCount})</span>
-                </h4>
-                <p className="text-[10px] text-[var(--text3)]">
-                  100% verified consumer feedback after delivery
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--leaf)]">
+                    {product.isFreshToday ? 'Fresh Harvest Lot' : 'Farmgate Stock'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-sm font-bold text-[var(--text)]">
+                    <Star className="w-4 h-4 fill-[#D99B36] text-[#D99B36]" />
+                    <span className="tabular-nums">{avgRating}</span>
+                  </span>
+                </div>
+                <h2 className="font-serif-soil text-2xl font-bold text-[var(--text)] mt-1">
+                  {product.name}
+                </h2>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="font-serif-soil text-3xl font-bold text-[var(--text)] tabular-nums">
+                    ₹{product.pricePerKg}
+                  </span>
+                  <span className="text-sm text-[var(--text3)]">/ {product.unit}</span>
+                </div>
               </div>
 
-              <button
+              {/* Farmer Card */}
+              <TactileCard
                 onClick={() => onOpenVendorReviews?.(product)}
-                className="text-[10px] font-bold text-[var(--leaf2)] hover:underline flex items-center gap-0.5"
+                className="p-3.5 rounded-xl bg-[var(--cream2)] border border-[var(--border)] flex items-center justify-between gap-3 cursor-pointer hover:border-[#347A45]"
               >
-                <span>See All ({reviewsCount}) →</span>
-              </button>
-            </div>
-
-            {/* Farmer Reviews Highlight */}
-            <div className="space-y-2">
-              {productReviews.slice(0, 2).map((rev) => (
-                <div
-                  key={rev.id}
-                  className="p-2.5 rounded-xl bg-[var(--cream2)] border border-[var(--border)] space-y-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-serif-soil text-xs font-bold text-[var(--text)]">
-                        {rev.reviewerName}
-                      </span>
-                      {rev.verifiedBuyer && (
-                        <span className="text-[8px] bg-emerald-100 text-emerald-800 font-bold px-1 rounded flex items-center gap-0.5">
-                          <CheckCircle2 className="w-2 h-2" />
-                          Verified
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-0.5 text-amber-500 text-[10px]">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star
-                          key={s}
-                          className={`w-2.5 h-2.5 ${
-                            s <= rev.rating
-                              ? 'fill-amber-400 text-amber-500'
-                              : 'text-gray-300'
-                          }`}
-                        />
-                      ))}
-                    </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5">
+                    <span className="truncate">{product.farmName}</span>
+                    {product.farmerAadhaarVerified && (
+                      <ShieldCheck className="w-4 h-4 text-[var(--leaf)] shrink-0" />
+                    )}
                   </div>
-
-                  <p className="text-[11px] text-[var(--text2)] leading-relaxed italic">
-                    "{rev.comment}"
-                  </p>
-
-                  <div className="flex items-center justify-between text-[9px] text-[var(--text3)] pt-1">
-                    <span>{rev.reviewerLocation} · {rev.date}</span>
-                    <button
-                      onClick={() => onHelpfulClick(rev.id)}
-                      className="hover:text-emerald-700 flex items-center gap-1 font-bold"
-                    >
-                      <ThumbsUp className="w-2.5 h-2.5" />
-                      <span>{rev.helpfulCount}</span>
-                    </button>
+                  <div className="text-xs text-[var(--text3)] flex items-center gap-1 mt-0.5 truncate">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{product.location}</span>
                   </div>
                 </div>
-              ))}
-            </div>
+                <ChevronRight className="w-4 h-4 text-[var(--text3)] shrink-0" />
+              </TactileCard>
 
-            {/* Write a review button */}
-            <button
-              onClick={() => onOpenVendorReviews?.(product)}
-              className="w-full py-2 rounded-xl bg-[var(--leaf-pale)] text-[var(--leaf2)] border border-[var(--leaf2)]/30 text-xs font-bold hover:bg-[var(--leaf2)] hover:text-white transition-all flex items-center justify-center gap-1.5"
-            >
-              <MessageSquarePlus className="w-3.5 h-3.5" />
-              <span>Rate this Farmer & Add Review</span>
-            </button>
-          </div>
-
-          {/* Quantity Selector */}
-          <div className="bg-[var(--white)] rounded-xl p-3 border border-[var(--border)]">
-            <div className="text-xs font-bold text-[var(--text)] mb-2">
-              Select Quantity:
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <motion.button
-                  whileTap={{ scale: 0.85 }}
-                  onClick={handleDecrement}
-                  disabled={quantity <= 1}
-                  className="w-8 h-8 rounded-lg bg-[var(--cream2)] border border-[var(--border)] text-[var(--soil)] font-extrabold text-sm flex items-center justify-center hover:bg-[var(--border)] transition-colors disabled:opacity-40 cursor-pointer"
-                >
-                  −
-                </motion.button>
-                <span className="font-serif-soil text-lg font-extrabold text-[var(--text)] min-w-8 text-center tabular-nums">
-                  {quantity}
-                </span>
-                <motion.button
-                  whileTap={{ scale: 0.85 }}
-                  onClick={handleIncrement}
-                  disabled={quantity >= product.availableKg}
-                  className="w-8 h-8 rounded-lg bg-[var(--cream2)] border border-[var(--border)] text-[var(--soil)] font-extrabold text-sm flex items-center justify-center hover:bg-[var(--border)] transition-colors disabled:opacity-40 cursor-pointer"
-                >
-                  +
-                </motion.button>
-                <span className="text-xs text-[var(--text3)] font-semibold">
-                  {product.unit}
-                </span>
+              {/* Stock & ETA */}
+              <div className="grid grid-cols-2 gap-2.5 text-center">
+                <div className="p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)]">
+                  <div className="text-xs text-[var(--text3)]">{isHindi ? 'उपलब्ध स्टॉक' : 'Stock'}</div>
+                  <div className="font-serif-soil text-base font-bold text-[var(--text)] tabular-nums">
+                    {product.availableKg} {product.unit}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)]">
+                  <div className="text-xs text-[var(--text3)]">{isHindi ? 'अनुमानित समय' : 'Dispatch ETA'}</div>
+                  <div className="font-serif-soil text-base font-bold text-[var(--amber-dark)] flex items-center justify-center gap-1 tabular-nums">
+                    <Truck className="w-4 h-4" />
+                    <span>{product.deliveryHours} hrs</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="text-right">
-                <span className="text-[10px] text-[var(--text3)] block">Subtotal</span>
-                <span className="font-serif-soil text-xl font-extrabold text-[var(--leaf)] tabular-nums">
-                  ₹{totalPrice}
-                </span>
+              {/* Quantity Selector */}
+              <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <TactileButton
+                    onClick={handleDecrement}
+                    disabled={quantity <= 1}
+                    aria-label="Decrease quantity"
+                    className="min-h-[48px] min-w-[48px] rounded-xl bg-[var(--cream2)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Minus className="w-4 h-4" />
+                    </motion.span>
+                  </TactileButton>
+                  <span className="font-serif-soil text-lg font-bold min-w-[44px] text-center tabular-nums">
+                    {quantity}
+                  </span>
+                  <TactileButton
+                    onClick={handleIncrement}
+                    disabled={quantity >= product.availableKg}
+                    aria-label="Increase quantity"
+                    className="min-h-[48px] min-w-[48px] rounded-xl bg-[var(--cream2)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <Plus className="w-4 h-4" />
+                    </motion.span>
+                  </TactileButton>
+                </div>
+
+                <div className="text-right">
+                  <div className="text-xs text-[var(--text3)]">{isHindi ? 'कुल मूल्य' : 'Subtotal'}</div>
+                  <div className="font-serif-soil text-xl font-bold text-[var(--leaf)] tabular-nums">
+                    ₹{totalPrice}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <TactileButton
+                  onClick={() => {
+                    onAddToCart(product, quantity);
+                    onNavigate('s-cart');
+                  }}
+                  className="w-full min-h-[52px] px-4 rounded-xl bg-[#183D2A] hover:bg-[#347A45] text-white text-sm font-bold transition-colors cursor-pointer tabular-nums flex items-center justify-center gap-2"
+                >
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                    <ShoppingCart className="w-4 h-4 text-[#D99B36]" />
+                  </motion.span>
+                  <span>
+                    {isHindi
+                      ? `कार्ट में जोड़ें (${quantity} ${product.unit}) · ₹${totalPrice}`
+                      : `Add ${quantity} ${product.unit} to Cart · ₹${totalPrice}`}
+                  </span>
+                </TactileButton>
+
+                <TactileButton
+                  onClick={() => onOpenFarmerChat(product.farmName)}
+                  className="w-full min-h-[48px] px-4 rounded-xl border border-[var(--border)] bg-[var(--cream2)] hover:bg-[var(--leaf-pale)] text-sm font-bold text-[var(--text)] cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                    <MessageSquarePlus className="w-4 h-4 text-[var(--leaf)]" />
+                  </motion.span>
+                  <span>
+                    {isHindi ? `${product.farmName.split(' ')[0]} से सीधी बात` : `Chat with ${product.farmName.split(' ')[0]}`}
+                  </span>
+                </TactileButton>
               </div>
             </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="space-y-2 pt-1">
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              whileHover={{ scale: 1.01 }}
-              onClick={() => {
-                onAddToCart(product, quantity);
-                onNavigate('s-cart');
-              }}
-              className="w-full py-3.5 rounded-xl text-xs font-bold text-white bg-[#2D5A27] hover:bg-[#3E7338] shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Add {quantity} {product.unit} to Cart (₹{totalPrice})</span>
-            </motion.button>
-
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={() => onOpenFarmerChat(product.farmName)}
-              className="w-full py-2.5 rounded-xl text-xs font-bold text-[var(--leaf2)] border border-[var(--leaf2)]/40 bg-transparent hover:bg-[var(--leaf-pale)] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <span>💬 Direct Chat with Farmer ({product.farmName.split(' ')[0]})</span>
-            </motion.button>
           </div>
         </div>
       </div>
     </div>
   );
 };
+

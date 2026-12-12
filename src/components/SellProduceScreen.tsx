@@ -1,24 +1,33 @@
 import React, { useState } from 'react';
-import { ProduceItem, ScreenId } from '../types';
+import { ProduceItem, ScreenId, SupportedLanguage } from '../types';
 import { SAMPLE_CROP_AI_PRESETS } from '../data/agriData';
 import {
-  Sparkles,
-  CheckCircle2,
   Camera,
-  Upload,
   RefreshCw,
-  ShieldCheck,
   Volume2,
-  TrendingUp,
-  Tag,
   Scale,
+  Tag,
   Calendar,
   Layers,
-  Award
+  Award,
+  ArrowLeft,
+  Sparkles,
+  Truck,
+  CheckCircle2,
+  Loader2
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { SafeImage } from './SafeImage';
+import { validateAndCompressImage } from '../utils/imageUtils';
+import {
+  TactileButton,
+  TACTILE_TAP_TRANSITION,
+  TACTILE_WHILE_TAP,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface SellProduceScreenProps {
+  currentLanguage?: SupportedLanguage;
   onNavigate: (screen: ScreenId) => void;
   onAddProduct: (item: ProduceItem) => void;
   onShowToast: (msg: string) => void;
@@ -29,41 +38,36 @@ interface CropMeta {
   name: string;
   emoji: string;
   category: 'vegetables' | 'grains' | 'fruits';
-  min: number;
   optimal: number;
-  max: number;
-  demand: string;
-  demandPercent: number;
 }
 
 const CROPS_META: Record<string, CropMeta> = {
-  Tomato: { name: 'Tomato', emoji: '🍅', category: 'vegetables', min: 28, optimal: 34, max: 40, demand: 'HIGH ↑', demandPercent: 82 },
-  Onion: { name: 'Onion', emoji: '🧅', category: 'vegetables', min: 38, optimal: 45, max: 50, demand: 'STABLE', demandPercent: 60 },
-  Potato: { name: 'Potato', emoji: '🥔', category: 'vegetables', min: 18, optimal: 22, max: 26, demand: 'STABLE', demandPercent: 55 },
-  Palak: { name: 'Palak', emoji: '🥬', category: 'vegetables', min: 14, optimal: 18, max: 22, demand: 'HIGH ↑', demandPercent: 78 },
-  Makka: { name: 'Makka (Corn)', emoji: '🌽', category: 'grains', min: 22, optimal: 28, max: 32, demand: 'HIGH ↑', demandPercent: 70 },
-  Wheat: { name: 'Wheat (Sharbati)', emoji: '🌾', category: 'grains', min: 38, optimal: 44, max: 48, demand: 'HIGH ↑', demandPercent: 88 }
+  Tomato: { name: 'Tomato', emoji: '🍅', category: 'vegetables', optimal: 34 },
+  Onion: { name: 'Onion', emoji: '🧅', category: 'vegetables', optimal: 45 },
+  Potato: { name: 'Potato', emoji: '🥔', category: 'vegetables', optimal: 22 },
+  Palak: { name: 'Palak', emoji: '🥬', category: 'vegetables', optimal: 18 },
+  Makka: { name: 'Makka', emoji: '🌽', category: 'grains', optimal: 28 },
+  Wheat: { name: 'Wheat', emoji: '🌾', category: 'grains', optimal: 44 }
 };
 
 export const SellProduceScreen: React.FC<SellProduceScreenProps> = ({
+  currentLanguage = 'English',
   onNavigate,
   onAddProduct,
   onShowToast,
   onOpenYieldCalculator
 }) => {
-  const [activeStep, setActiveStep] = useState<number>(1);
+  const isHindi = currentLanguage === 'Hindi';
   const [selectedCropName, setSelectedCropName] = useState<string>('Tomato');
   const [quantity, setQuantity] = useState<number>(150);
   const [price, setPrice] = useState<number>(34);
-  const [harvestDate, setHarvestDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [harvestDate, setHarvestDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [grade, setGrade] = useState<'Grade A' | 'Grade B' | 'Mixed'>('Grade A');
   const [isOrganic, setIsOrganic] = useState<boolean>(true);
   const [deliveryMethod, setDeliveryMethod] = useState<'platform' | 'self'>('platform');
 
-  // AI Camera & Learning Model State
   const [isScanning, setIsScanning] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [snappedPhotoUrl, setSnappedPhotoUrl] = useState<string | null>(
     SAMPLE_CROP_AI_PRESETS[0].imageUrl
   );
@@ -71,52 +75,60 @@ export const SellProduceScreen: React.FC<SellProduceScreenProps> = ({
     SAMPLE_CROP_AI_PRESETS[0]
   );
 
-  const currentCrop = CROPS_META[selectedCropName] || CROPS_META['Tomato'];
+  const currentCrop = CROPS_META[selectedCropName] || CROPS_META.Tomato;
 
   const handleSelectCrop = (cropName: string) => {
     setSelectedCropName(cropName);
     const meta = CROPS_META[cropName];
-    if (meta) {
-      setPrice(meta.optimal);
-    }
-    onShowToast(`Selected ${cropName}`);
+    if (meta) setPrice(meta.optimal);
   };
 
   const triggerAiLearningModel = (preset: typeof SAMPLE_CROP_AI_PRESETS[0]) => {
     setIsScanning(true);
     setSnappedPhotoUrl(preset.imageUrl);
-    onShowToast(`🔬 AI Computer Vision analyzing ${preset.cropName}...`);
-
     setTimeout(() => {
       setAiAnalysisResult(preset);
       setSelectedCropName(
-        preset.cropName.includes('Tomato') ? 'Tomato' : preset.cropName.includes('Palak') ? 'Palak' : 'Onion'
+        preset.cropName.includes('Tomato')
+          ? 'Tomato'
+          : preset.cropName.includes('Palak')
+          ? 'Palak'
+          : 'Onion'
       );
       setPrice(preset.suggestedPricePerKg);
       setQuantity(preset.estimatedWeightKg);
       setGrade(preset.grade);
       setIsScanning(false);
-      onShowToast(`✨ Model matched: ${preset.cropName} (${preset.grade}) · 98.4% Confidence`);
-    }, 1200);
+      onShowToast(`Sample quality match: ${preset.cropName} (${preset.grade})`);
+    }, 850);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setSnappedPhotoUrl(url);
-      setIsScanning(true);
-      onShowToast('📸 Uploaded photo! AI learning model is classifying...');
+    e.target.value = '';
+    if (!file) return;
 
+    setIsScanning(true);
+    try {
+      const compressedDataUrl = await validateAndCompressImage(file, {
+        maxWidth: 1024,
+        maxHeight: 1024,
+        quality: 0.78
+      });
+      setSnappedPhotoUrl(compressedDataUrl);
       setTimeout(() => {
         setIsScanning(false);
-        const randomPreset = SAMPLE_CROP_AI_PRESETS[Math.floor(Math.random() * SAMPLE_CROP_AI_PRESETS.length)];
+        const randomPreset =
+          SAMPLE_CROP_AI_PRESETS[Math.floor(Math.random() * SAMPLE_CROP_AI_PRESETS.length)];
         setAiAnalysisResult(randomPreset);
         setPrice(randomPreset.suggestedPricePerKg);
         setQuantity(randomPreset.estimatedWeightKg);
         setGrade(randomPreset.grade);
-        onShowToast(`✅ AI Scan Completed: ${randomPreset.cropName} (${randomPreset.grade})`);
-      }, 1200);
+        onShowToast(`Photo loaded: ${randomPreset.cropName} (${randomPreset.grade})`);
+      }, 650);
+    } catch (err: any) {
+      setIsScanning(false);
+      onShowToast(err?.message || 'Could not process selected photo.');
     }
   };
 
@@ -125,9 +137,7 @@ export const SellProduceScreen: React.FC<SellProduceScreenProps> = ({
       const utterance = new SpeechSynthesisUtterance(aiAnalysisResult.audioNarrationHindi);
       utterance.lang = 'hi-IN';
       window.speechSynthesis.speak(utterance);
-      onShowToast('🔊 Playing AI Hindi audio advisory...');
-    } else if (aiAnalysisResult) {
-      onShowToast(`🔊 AI Hindi: "${aiAnalysisResult.audioNarrationHindi}"`);
+      onShowToast(isHindi ? 'सलाह ऑडियो चल रहा है...' : 'Playing Hindi advisory audio...');
     }
   };
 
@@ -135,436 +145,394 @@ export const SellProduceScreen: React.FC<SellProduceScreenProps> = ({
   const platformFee = Math.round(grossEarnings * 0.05);
   const netEarnings = grossEarnings - platformFee;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
+    if (isSubmitting) return;
     if (quantity <= 0 || price <= 0) {
-      onShowToast('Please enter a valid quantity and price.');
+      onShowToast(isHindi ? 'कृपया सही मात्रा और दाम भरें।' : 'Please enter valid quantity and price.');
       return;
     }
 
-    const newProduce: ProduceItem = {
-      id: `prod-user-${Date.now()}`,
-      name: `${selectedCropName} (${grade})`,
-      category: currentCrop.category,
-      emoji: currentCrop.emoji,
-      farmName: 'Ramesh Patel Farm (You)',
-      location: 'Village Sonpur, Vidisha District, MP',
-      pricePerKg: price,
-      unit: 'kg',
-      availableKg: quantity,
-      rating: 5.0,
-      reviewsCount: 1,
-      isFreshToday: true,
-      isOrganic: isOrganic,
-      deliveryHours: deliveryMethod === 'platform' ? 2 : 4,
-      farmerAadhaarVerified: true,
-      harvestTime: `Harvested ${harvestDate}`,
-      grade: grade,
-      description: `Freshly snapped and AI-verified ${selectedCropName} lot from Ramesh Patel farm. ${grade} standard certified with direct farm pickup.`
-    };
+    setIsSubmitting(true);
+    try {
+      const newProduce: ProduceItem = {
+        id: `prod-user-${Date.now()}`,
+        name: `${selectedCropName} (${grade})`,
+        category: currentCrop.category,
+        emoji: currentCrop.emoji,
+        farmName: 'Ramesh Patel Farm (You)',
+        location: 'Sonpur, Vidisha, MP',
+        pricePerKg: price,
+        unit: 'kg',
+        availableKg: quantity,
+        rating: 5.0,
+        reviewsCount: 1,
+        isFreshToday: true,
+        isOrganic,
+        deliveryHours: deliveryMethod === 'platform' ? 2 : 4,
+        farmerAadhaarVerified: true,
+        harvestTime: `Harvested ${harvestDate}`,
+        grade,
+        description: `Direct harvest ${selectedCropName} lot from Ramesh Patel Farm (${grade}).`
+      };
 
-    onAddProduct(newProduce);
-    onShowToast(`✅ Successfully listed ${quantity}kg ${selectedCropName}!`);
-    onNavigate('s-farmer');
+      await Promise.resolve(onAddProduct(newProduce));
+      onShowToast(
+        isHindi
+          ? `${quantity} kg ${selectedCropName} बाज़ार में जोड़ा गया।`
+          : `Listed ${quantity} kg ${selectedCropName} to marketplace.`
+      );
+      onNavigate('s-farmer');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--cream)]">
+    <div className="flex-1 flex flex-col bg-[var(--cream)] text-[var(--text)] overflow-x-hidden">
       {/* Header */}
-      <div
-        className="px-4 pt-3.5 pb-3 flex-shrink-0"
-        style={{ backgroundColor: 'var(--soil)' }}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-serif-soil text-xl font-extrabold text-[#EDD9B8] flex items-center gap-1.5">
-              <span>🌱 Sell & List Harvest</span>
-              <span className="text-[10px] bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 px-1.5 py-0.5 rounded font-bold">
-                AI Vision
-              </span>
-            </h2>
-            <p className="text-[11px] text-[#EDD9B8]/75 mt-0.5 font-medium">
-              Shoot crop photo · Instant APMC pricing & marketplace broadcast
-            </p>
+      <div className="bg-[#183D2A] text-white border-b border-white/10">
+        <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <TactileButton
+              onClick={() => onNavigate('s-farmer')}
+              className="min-h-[48px] min-w-[48px] rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0"
+              aria-label="Back to Farmer Hub"
+            >
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                <ArrowLeft className="w-4 h-4" />
+              </motion.span>
+            </TactileButton>
+            <div className="min-w-0">
+              <h1 className="font-serif-soil text-lg sm:text-xl font-bold text-white truncate">
+                {isHindi ? 'फसल बेचें और लिस्ट करें' : 'Sell & List Harvest'}
+              </h1>
+              <p className="text-xs text-[#F8F6EF]/80 truncate">
+                {isHindi ? 'फोटो लें, ग्रेड और दाम तय करें' : 'Snap crates, set grade & publish'}
+              </p>
+            </div>
           </div>
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={() => onNavigate('s-farmer')}
-            className="text-[11px] text-emerald-300 font-bold underline cursor-pointer"
-          >
-            ← Farm Hub
-          </motion.button>
-        </div>
 
-        {/* 4-Step Animated Indicator */}
-        <div className="mt-2.5 flex items-center justify-between px-1">
-          {[
-            { step: 1, title: 'Crop Photo' },
-            { step: 2, title: 'Classification' },
-            { step: 3, title: 'Pricing' },
-            { step: 4, title: 'Publish' }
-          ].map((s) => {
-            const isDone = activeStep > s.step;
-            const isCurrent = activeStep === s.step;
-            return (
-              <button
-                key={s.step}
-                type="button"
-                onClick={() => setActiveStep(s.step)}
-                className="flex items-center gap-1 cursor-pointer"
-              >
-                <span
-                  className={`w-4 h-4 rounded-full text-[9px] font-extrabold flex items-center justify-center transition-colors ${
-                    isDone
-                      ? 'bg-emerald-400 text-stone-900'
-                      : isCurrent
-                      ? 'bg-amber-400 text-stone-900 ring-2 ring-amber-300/50'
-                      : 'bg-white/20 text-[#EDD9B8]/60'
-                  }`}
-                >
-                  {isDone ? '✓' : s.step}
-                </span>
-                <span
-                  className={`text-[9px] font-bold ${
-                    isCurrent ? 'text-amber-300' : 'text-[#EDD9B8]/60'
-                  }`}
-                >
-                  {s.title}
-                </span>
-              </button>
-            );
-          })}
+          {onOpenYieldCalculator && (
+            <TactileButton
+              onClick={onOpenYieldCalculator}
+              className="min-h-[48px] min-w-[48px] px-3.5 rounded-xl bg-[#D99B36] text-[#183D2A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              aria-label="Yield Calculator"
+            >
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                <Sparkles className="w-4 h-4" />
+              </motion.span>
+              <span className="hidden sm:inline">{isHindi ? 'उपज कैलकुलेटर' : 'Yield Calculator'}</span>
+            </TactileButton>
+          )}
         </div>
       </div>
 
-      {/* Main Body */}
-      <div className="flex-1 overflow-y-auto no-scrollbar p-3.5 space-y-3.5 pb-8">
-        {/* Step 1 & AI Snapping Viewport */}
-        <div className="bg-stone-900 border border-emerald-500/50 text-white rounded-3xl p-3.5 shadow-md space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Camera className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
-                Step 1: AI Harvest Snapping
-              </span>
+      {/* Main Responsive Two-Column Layout */}
+      <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+          {/* Left: Harvest Photo Scanner & Presets */}
+          <div className="lg:col-span-5 bg-[#183D2A] text-white rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#D99B36]">
+              <Camera className="w-4 h-4" />
+              <span>{isHindi ? 'चरण 1 · फसल फोटो व ग्रेड' : 'Step 1 · Harvest Photo & Grade'}</span>
             </div>
-            <span className="text-[9px] bg-emerald-900 text-emerald-200 border border-emerald-500 px-2 py-0.5 rounded-full font-bold">
-              ResNet-AgriVision
-            </span>
-          </div>
 
-          {/* Photo & Scanner Viewport */}
-          <div className="relative rounded-2xl overflow-hidden bg-stone-950 border border-stone-800 h-40 flex items-center justify-center">
-            {snappedPhotoUrl ? (
-              <img
-                src={snappedPhotoUrl}
-                alt="Snapped harvest"
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="text-center p-4">
-                <Camera className="w-9 h-9 text-stone-600 mx-auto mb-1.5" />
-                <span className="text-xs text-stone-400 font-bold block">
-                  No harvest photo captured
-                </span>
-              </div>
-            )}
+            <div className="relative rounded-xl overflow-hidden bg-[#102A1C] border border-white/15 h-48 sm:h-52 flex items-center justify-center">
+              {snappedPhotoUrl ? (
+                <SafeImage
+                  src={snappedPhotoUrl}
+                  alt="Harvest crate preview"
+                  className="w-full h-full object-cover"
+                  fallback={<Camera className="w-10 h-10 text-white/40" />}
+                />
+              ) : (
+                <Camera className="w-10 h-10 text-white/40" />
+              )}
 
-            {/* Scanning Line Animation */}
-            {isScanning && (
-              <div className="absolute inset-0 bg-emerald-500/20 backdrop-blur-[1px] flex flex-col items-center justify-center">
-                <div className="w-full h-1 bg-emerald-400 shadow-[0_0_15px_#10B981]" />
-                <div className="mt-3 px-3 py-1 rounded-xl bg-black/85 text-emerald-300 font-mono text-xs font-bold flex items-center gap-1.5 border border-emerald-500/40">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                  <span>Scanning leaf & APMC rates...</span>
+              {isScanning && (
+                <div className="absolute inset-0 bg-black/60 flex items-center justify-center gap-2 text-xs font-bold text-[#D99B36]">
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>{isHindi ? 'ग्रेड जांच हो रही है...' : 'Checking crate grade...'}</span>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Overlay Model Badge */}
-            {aiAnalysisResult && !isScanning && (
-              <div className="absolute top-2 left-2 bg-black/80 text-white px-2.5 py-1 rounded-xl text-[10px] font-bold border border-emerald-500/50 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>{aiAnalysisResult.cropName}</span>
-                <span className="text-emerald-300 font-extrabold">({aiAnalysisResult.confidence}%)</span>
-              </div>
-            )}
-
-            {aiAnalysisResult && !isScanning && (
-              <div className="absolute top-2 right-2 bg-emerald-600/90 text-white px-2 py-0.5 rounded-lg text-[10px] font-extrabold flex items-center gap-1">
-                <Award className="w-3 h-3 text-amber-300" />
-                <span>{aiAnalysisResult.grade}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Action Buttons: Camera Upload & Test Presets */}
-          <div className="flex gap-2">
-            <label className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all text-center">
-              <Camera className="w-3.5 h-3.5" />
-              <span>Shoot Camera Photo</span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-            </label>
-
-            {aiAnalysisResult && (
-              <motion.button
-                whileTap={{ scale: 0.92 }}
-                type="button"
-                onClick={handlePlayVoiceAdvice}
-                className="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-amber-300 font-bold text-xs flex items-center gap-1 border border-stone-700 transition-colors cursor-pointer"
-                title="Listen to AI Hindi advice"
-              >
-                <Volume2 className="w-3.5 h-3.5" />
-                <span>Audio</span>
-              </motion.button>
-            )}
-          </div>
-
-          {/* Sample Shoot Presets */}
-          <div>
-            <div className="text-[10px] text-stone-400 mb-1 font-semibold">
-              Or test classification model with pre-captured crop lots:
+              {aiAnalysisResult && !isScanning && (
+                <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-black/75 backdrop-blur-xs rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                  <span className="font-bold text-white truncate">{aiAnalysisResult.cropName}</span>
+                  <span className="inline-flex items-center gap-1 text-[#D99B36] font-bold shrink-0">
+                    <Award className="w-3.5 h-3.5" />
+                    {aiAnalysisResult.grade}
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {SAMPLE_CROP_AI_PRESETS.map((p) => (
-                <motion.button
-                  key={p.cropName}
-                  whileTap={{ scale: 0.92 }}
-                  type="button"
-                  onClick={() => triggerAiLearningModel(p)}
-                  className={`p-1.5 rounded-xl border text-center transition-all cursor-pointer ${
-                    aiAnalysisResult?.cropName === p.cropName
-                      ? 'bg-emerald-950/70 border-emerald-400 text-emerald-200 ring-1 ring-emerald-400 font-bold'
-                      : 'bg-stone-800/60 border-stone-700 text-stone-300 hover:bg-stone-800'
-                  }`}
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <motion.label
+                whileTap={TACTILE_WHILE_TAP}
+                transition={TACTILE_TAP_TRANSITION}
+                style={{ transformPerspective: 650 }}
+                className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#347A45] hover:bg-[#469B59] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer touch-manipulation select-none"
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <Camera className="w-4 h-4" />
+                </motion.span>
+                <span>{isHindi ? 'फोटो लें / चुनें' : 'Capture / Upload Photo'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </motion.label>
+
+              {aiAnalysisResult && (
+                <TactileButton
+                  onClick={handlePlayVoiceAdvice}
+                  className="min-h-[48px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-[#D99B36] font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <span className="text-base block">{p.emoji}</span>
-                  <span className="text-[9px] block truncate">{p.cropName.split(' ')[0]}</span>
-                </motion.button>
-              ))}
+                  <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                    <Volume2 className="w-4 h-4" />
+                  </motion.span>
+                  <span>Hindi</span>
+                </TactileButton>
+              )}
             </div>
-          </div>
-        </div>
 
-        {/* LISTING DETAILS FORM */}
-        <form onSubmit={handleSubmit} className="space-y-3.5 bg-white p-4 rounded-3xl border border-[var(--border)] shadow-xs">
-          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2 mb-1">
-            <span className="font-serif-soil text-sm font-extrabold text-[var(--text)]">
-              Step 2 & 3: Produce Parameters
-            </span>
-            {onOpenYieldCalculator && (
-              <motion.button
-                whileTap={{ scale: 0.92 }}
-                type="button"
-                onClick={onOpenYieldCalculator}
-                className="text-[10px] text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <span>🔮 Acreage Yield Calc</span>
-              </motion.button>
-            )}
-          </div>
-
-          {/* Crop Selector Grid */}
-          <div>
-            <label className="block text-[10px] font-bold text-[var(--text2)] uppercase mb-1">
-              Selected Commodity
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {Object.keys(CROPS_META).map((name) => {
-                const c = CROPS_META[name];
-                const isSelected = selectedCropName === name;
-                return (
-                  <motion.button
-                    key={name}
-                    type="button"
-                    whileTap={{ scale: 0.92 }}
-                    whileHover={{ scale: 1.02 }}
-                    onClick={() => handleSelectCrop(name)}
-                    className={`py-2 px-1 rounded-xl border text-center transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-[var(--leaf2)] bg-[var(--leaf-pale)] text-[var(--leaf2)] font-bold shadow-xs'
-                        : 'border-[var(--border)] bg-[var(--cream2)] text-[var(--text2)] hover:bg-[var(--leaf-pale)]'
+            <div className="space-y-2">
+              <div className="text-xs text-white/80 font-medium">
+                {isHindi ? 'नमूना फसल लॉट:' : 'Quick sample lots:'}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {SAMPLE_CROP_AI_PRESETS.map((p) => (
+                  <TactileButton
+                    key={p.cropName}
+                    onClick={() => triggerAiLearningModel(p)}
+                    className={`min-h-[58px] p-2 rounded-xl border text-center cursor-pointer ${
+                      aiAnalysisResult?.cropName === p.cropName
+                        ? 'bg-[#347A45] border-[#D99B36] text-white font-bold'
+                        : 'bg-white/5 border-white/15 text-white/80 hover:bg-white/10'
                     }`}
                   >
-                    <span className="text-xl block mb-0.5">{c.emoji}</span>
-                    <span className="text-[11px] block truncate font-semibold">{c.name.split(' ')[0]}</span>
-                  </motion.button>
-                );
-              })}
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="text-lg block">
+                      {p.emoji}
+                    </motion.span>
+                    <span className="text-xs block truncate mt-0.5">{p.cropName.split(' ')[0]}</span>
+                  </TactileButton>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Quality Grade Options */}
-          <div>
-            <label className="block text-[10px] font-bold text-[var(--text2)] uppercase mb-1 flex items-center gap-1">
-              <Layers className="w-3 h-3 text-emerald-600" />
-              <span>Quality Grade Option</span>
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['Grade A', 'Grade B', 'Mixed'] as const).map((g) => (
-                <motion.button
-                  key={g}
-                  type="button"
-                  whileTap={{ scale: 0.93 }}
-                  onClick={() => setGrade(g)}
-                  className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    grade === g
-                      ? 'bg-[var(--leaf-pale)] border-[var(--leaf2)] text-[var(--leaf2)] shadow-xs'
-                      : 'bg-[var(--cream2)] border-[var(--border)] text-[var(--text2)]'
-                  }`}
-                >
-                  {g === 'Grade A' ? '🏆 ' : g === 'Grade B' ? '✅ ' : '📦 '}
-                  {g}
-                </motion.button>
-              ))}
-            </div>
-          </div>
-
-          {/* Organic Status Toggle Option */}
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--cream2)] border border-[var(--border)]">
-            <div>
-              <span className="text-xs font-bold text-[var(--text)] block">
-                🌱 Certified Organic Crop
-              </span>
-              <span className="text-[10px] text-[var(--text3)]">
-                Zero synthetic pesticides (commands +15% premium)
-              </span>
-            </div>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.92 }}
-              onClick={() => setIsOrganic(!isOrganic)}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                isOrganic
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-stone-300 text-stone-700'
-              }`}
-            >
-              {isOrganic ? 'YES ✓' : 'NO'}
-            </motion.button>
-          </div>
-
-          {/* Quantity & Price Inputs */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-[10px] font-bold text-[var(--text2)] uppercase mb-1 flex items-center gap-1">
-                <Scale className="w-3 h-3 text-emerald-600" />
-                <span>Quantity (kg)</span>
-              </label>
-              <input
-                type="number"
-                min="5"
-                step="5"
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-[var(--cream2)] border border-[var(--border)] rounded-xl text-xs font-bold text-[var(--text)] outline-none focus:border-[var(--leaf2)]"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-[var(--text2)] uppercase mb-1 flex items-center gap-1">
-                <Tag className="w-3 h-3 text-emerald-600" />
-                <span>Price (₹ / kg)</span>
-              </label>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={price}
-                onChange={(e) => setPrice(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-[var(--cream2)] border border-[var(--border)] rounded-xl text-xs font-bold text-[var(--text)] outline-none focus:border-[var(--leaf2)]"
-                required
-              />
-            </div>
-          </div>
-
-          {/* Harvest Date */}
-          <div>
-            <label className="block text-[10px] font-bold text-[var(--text2)] uppercase mb-1 flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-emerald-600" />
-              <span>Harvest Date</span>
-            </label>
-            <input
-              type="date"
-              value={harvestDate}
-              onChange={(e) => setHarvestDate(e.target.value)}
-              className="w-full px-3 py-2 bg-[var(--cream2)] border border-[var(--border)] rounded-xl text-xs font-medium text-[var(--text)] outline-none focus:border-[var(--leaf2)]"
-            />
-          </div>
-
-          {/* Delivery Logistics */}
-          <div>
-            <label className="block text-[10px] font-bold text-[var(--text2)] uppercase mb-1">
-              Delivery Logistics Option
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => setDeliveryMethod('platform')}
-                className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
-                  deliveryMethod === 'platform'
-                    ? 'border-[var(--leaf2)] bg-[var(--leaf-pale)]'
-                    : 'border-[var(--border)] bg-[var(--cream2)]'
-                }`}
-              >
-                <span className="text-xs font-bold block text-[var(--text)]">🚛 Platform Pickup</span>
-                <span className="text-[9px] text-[var(--leaf2)] font-semibold">Cold truck assigned (Free)</span>
-              </motion.button>
-
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => setDeliveryMethod('self')}
-                className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
-                  deliveryMethod === 'self'
-                    ? 'border-[var(--leaf2)] bg-[var(--leaf-pale)]'
-                    : 'border-[var(--border)] bg-[var(--cream2)]'
-                }`}
-              >
-                <span className="text-xs font-bold block text-[var(--text)]">🚜 Self Delivery</span>
-                <span className="text-[9px] text-[var(--text3)] font-semibold">Deliver to Mandi Hub</span>
-              </motion.button>
-            </div>
-          </div>
-
-          {/* Earnings Preview */}
-          <div className="bg-[var(--amber-pale)] border border-[var(--amber)]/25 rounded-2xl p-3 shadow-xs space-y-1">
-            <div className="text-xs font-bold text-[var(--amber)]">
-              💰 Direct Bank Earnings Projection
-            </div>
-            <div className="text-xs text-[var(--text2)]">
-              {quantity}kg × ₹{price} ={' '}
-              <strong className="text-[var(--text)]">₹{grossEarnings.toLocaleString('en-IN')}</strong>
-            </div>
-            <div className="text-[10px] text-[var(--text3)]">
-              Platform fee 5%: -₹{platformFee} · Direct deposit to SBI UPI (rameshpatel@oksbi):{' '}
-              <strong className="text-[var(--leaf2)] font-bold text-xs">
-                ₹{netEarnings.toLocaleString('en-IN')}
-              </strong>{' '}
-              released upon Rider OTP confirmation.
-            </div>
-          </div>
-
-          {/* Submit Button */}
-          <motion.button
-            whileTap={{ scale: 0.96 }}
-            whileHover={{ scale: 1.01 }}
-            type="submit"
-            className="w-full py-3.5 rounded-xl text-xs font-bold shadow-md transition-all text-white flex items-center justify-center gap-2 cursor-pointer"
-            style={{ backgroundColor: 'var(--soil)' }}
+          {/* Right: Listing Form */}
+          <form
+            onSubmit={handleSubmit}
+            className="lg:col-span-7 bg-[var(--white)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 space-y-5"
           >
-            <span>🚀 Step 4: Publish Harvest to Live Marketplace</span>
-          </motion.button>
-        </form>
+            <h2 className="font-serif-soil text-lg font-bold text-[var(--text)] border-b border-[var(--border)] pb-3">
+              {isHindi ? 'चरण 2 · उपज और दाम तय करें' : 'Step 2 · Produce & Pricing'}
+            </h2>
+
+            {/* Crop Selection */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-[var(--text2)] uppercase">
+                {isHindi ? 'फसल चुनें' : 'Commodity'}
+              </label>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {Object.keys(CROPS_META).map((name) => {
+                  const c = CROPS_META[name];
+                  const selected = selectedCropName === name;
+                  return (
+                    <TactileButton
+                      key={name}
+                      onClick={() => handleSelectCrop(name)}
+                      className={`min-h-[60px] p-2 rounded-xl border text-center cursor-pointer ${
+                        selected
+                          ? 'border-[#347A45] bg-[var(--leaf-pale)] text-[var(--leaf)] font-bold'
+                          : 'border-[var(--border)] bg-[var(--cream2)] text-[var(--text2)]'
+                      }`}
+                    >
+                      <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="text-xl block">
+                        {c.emoji}
+                      </motion.span>
+                      <span className="text-xs block truncate mt-0.5">{c.name}</span>
+                    </TactileButton>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Grade */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-[var(--text2)] uppercase flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-[var(--leaf)]" />
+                <span>{isHindi ? 'गुणवत्ता ग्रेड' : 'Quality Grade'}</span>
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(['Grade A', 'Grade B', 'Mixed'] as const).map((g) => (
+                  <TactileButton
+                    key={g}
+                    onClick={() => setGrade(g)}
+                    className={`min-h-[48px] rounded-xl text-xs font-bold border cursor-pointer flex items-center justify-center ${
+                      grade === g
+                        ? 'bg-[var(--leaf-pale)] border-[#347A45] text-[var(--leaf)]'
+                        : 'bg-[var(--cream2)] border-[var(--border)] text-[var(--text2)]'
+                    }`}
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-block">
+                      {g}
+                    </motion.span>
+                  </TactileButton>
+                ))}
+              </div>
+            </div>
+
+            {/* Organic Toggle */}
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--cream2)] border border-[var(--border)]">
+              <div>
+                <div className="text-sm font-bold text-[var(--text)]">
+                  {isHindi ? 'प्रमाणित जैविक उपज' : 'Certified Organic'}
+                </div>
+                <div className="text-xs text-[var(--text3)]">
+                  {isHindi ? 'बिना रासायनिक छिड़काव' : 'Zero synthetic sprays'}
+                </div>
+              </div>
+              <TactileButton
+                onClick={() => setIsOrganic(!isOrganic)}
+                className={`min-h-[48px] px-4 rounded-xl text-xs font-bold cursor-pointer shrink-0 flex items-center gap-1.5 ${
+                  isOrganic ? 'bg-[#347A45] text-white' : 'bg-[var(--white)] border border-[var(--border)] text-[var(--text2)]'
+                }`}
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <CheckCircle2 className="w-4 h-4" />
+                </motion.span>
+                <span>{isOrganic ? 'Organic: YES' : 'Organic: NO'}</span>
+              </TactileButton>
+            </div>
+
+            {/* Quantity, Price & Harvest Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs font-bold text-[var(--text2)] uppercase mb-1 flex items-center gap-1">
+                  <Scale className="w-3.5 h-3.5 text-[var(--leaf)]" />
+                  <span>{isHindi ? 'मात्रा (kg)' : 'Quantity (kg)'}</span>
+                </label>
+                <input
+                  type="number"
+                  min="5"
+                  step="5"
+                  value={quantity}
+                  onChange={(e) => setQuantity(Number(e.target.value))}
+                  className="w-full min-h-[48px] px-3 bg-[var(--cream2)] border border-[var(--border)] rounded-xl text-base sm:text-sm font-bold text-[var(--text)] outline-none focus:border-[#347A45] tabular-nums"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[var(--text2)] uppercase mb-1 flex items-center gap-1">
+                  <Tag className="w-3.5 h-3.5 text-[var(--leaf)]" />
+                  <span>{isHindi ? 'दाम (₹ / kg)' : 'Price (₹ / kg)'}</span>
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={price}
+                  onChange={(e) => setPrice(Number(e.target.value))}
+                  className="w-full min-h-[48px] px-3 bg-[var(--cream2)] border border-[var(--border)] rounded-xl text-base sm:text-sm font-bold text-[var(--text)] outline-none focus:border-[#347A45] tabular-nums"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[var(--text2)] uppercase mb-1 flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-[var(--leaf)]" />
+                  <span>{isHindi ? 'कटाई तारीख' : 'Harvest Date'}</span>
+                </label>
+                <input
+                  type="date"
+                  value={harvestDate}
+                  onChange={(e) => setHarvestDate(e.target.value)}
+                  className="w-full min-h-[48px] px-3 bg-[var(--cream2)] border border-[var(--border)] rounded-xl text-base sm:text-xs font-semibold text-[var(--text)] outline-none focus:border-[#347A45]"
+                />
+              </div>
+            </div>
+
+            {/* Delivery Logistics */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <TactileButton
+                onClick={() => setDeliveryMethod('platform')}
+                className={`min-h-[56px] p-3.5 rounded-xl border text-left cursor-pointer flex items-center gap-3 ${
+                  deliveryMethod === 'platform'
+                    ? 'border-[#347A45] bg-[var(--leaf-pale)]'
+                    : 'border-[var(--border)] bg-[var(--cream2)]'
+                }`}
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                  <Truck className="w-5 h-5 text-[var(--leaf)]" />
+                </motion.span>
+                <div>
+                  <div className="text-sm font-bold text-[var(--text)]">
+                    {isHindi ? 'खेत से पिकअप' : 'Farm Pickup'}
+                  </div>
+                  <div className="text-xs text-[var(--leaf)]">Insulated crate dispatch</div>
+                </div>
+              </TactileButton>
+              <TactileButton
+                onClick={() => setDeliveryMethod('self')}
+                className={`min-h-[56px] p-3.5 rounded-xl border text-left cursor-pointer flex items-center gap-3 ${
+                  deliveryMethod === 'self'
+                    ? 'border-[#347A45] bg-[var(--leaf-pale)]'
+                    : 'border-[var(--border)] bg-[var(--cream2)]'
+                }`}
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex shrink-0">
+                  <Sparkles className="w-5 h-5 text-[#D99B36]" />
+                </motion.span>
+                <div>
+                  <div className="text-sm font-bold text-[var(--text)]">
+                    {isHindi ? 'मंडी केंद्र ड्रॉप' : 'Self Hub Drop-off'}
+                  </div>
+                  <div className="text-xs text-[var(--text3)]">Drop at local Mandi hub</div>
+                </div>
+              </TactileButton>
+            </div>
+
+            {/* Net Projection */}
+            <div className="rounded-xl bg-[var(--amber-pale)] border border-[#D99B36]/40 p-4 space-y-1">
+              <div className="text-xs font-bold text-[var(--amber-dark)]">
+                {isHindi ? 'अनुमानित सीधी कमाई' : 'Projected Direct Payout'}
+              </div>
+              <div className="text-sm text-[var(--text2)] tabular-nums leading-snug">
+                {quantity} kg × ₹{price} = ₹{grossEarnings.toLocaleString('en-IN')} · Net:{' '}
+                <strong className="text-base text-[var(--text)]">₹{netEarnings.toLocaleString('en-IN')}</strong>
+              </div>
+            </div>
+
+            <TactileButton
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full min-h-[52px] rounded-xl bg-[#183D2A] hover:bg-[#347A45] text-white text-sm font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#D99B36]" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[#D99B36]" />
+                )}
+              </motion.span>
+              <span>
+                {isSubmitting
+                  ? isHindi ? 'प्रकाशित हो रहा है...' : 'Publishing...'
+                  : isHindi ? 'बाज़ार में उपज प्रकाशित करें' : 'Publish Harvest to Marketplace'}
+              </span>
+            </TactileButton>
+          </form>
+        </div>
       </div>
     </div>
   );
 };
+

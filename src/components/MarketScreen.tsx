@@ -1,414 +1,415 @@
-import React, { useState } from 'react';
-import { MandiPriceItem, ScreenId } from '../types';
-import { MANDI_PRICES } from '../data/agriData';
+import React, { useState, useEffect } from 'react';
+import { MandiPriceItem, ScreenId, SupportedLanguage } from '../types';
+import { useMarketRates } from '../hooks/useMarketRates';
 import {
   TrendingUp,
   TrendingDown,
-  Sparkles,
   Filter,
   X,
-  LineChart as LineChartIcon,
   ShieldCheck,
-  Calendar,
-  Camera
+  Camera,
+  RefreshCw,
+  Info,
+  Clock
 } from 'lucide-react';
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid
-} from 'recharts';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { MarketPriceTrend } from './MarketPriceTrend';
+import {
+  TactileButton,
+  BottomSheetModal,
+  ICON_BOUNCE_WHILE_TAP
+} from './MotionPrimitives';
 
 interface MarketScreenProps {
+  currentLanguage?: SupportedLanguage;
   onNavigate: (screen: ScreenId) => void;
   onShowToast: (msg: string) => void;
   onOpenOriginModal?: (produceId?: string) => void;
   onOpenQRScanner?: () => void;
+  isOffline?: boolean;
+  registerBackHandler?: (handler: (() => boolean) | null) => void;
 }
-
-interface CustomTooltipProps {
-  active?: boolean;
-  payload?: any[];
-  label?: string;
-  unit?: string;
-}
-
-const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, unit }) => {
-  if (active && payload && payload.length) {
-    const dataPoint = payload[0].payload;
-    return (
-      <div className="bg-[var(--soil)] text-[#EDD9B8] p-2.5 rounded-xl text-xs shadow-xl border border-white/20 font-sans">
-        <div className="font-bold flex items-center justify-between gap-3 text-[11px] border-b border-white/10 pb-1 mb-1">
-          <span>{dataPoint.fullDate} ({label})</span>
-          <span className="text-[10px] text-emerald-300">Verified</span>
-        </div>
-        <div className="space-y-0.5 text-[10px]">
-          <div className="flex justify-between items-center gap-2">
-            <span className="text-emerald-300 font-bold">Mandi Price:</span>
-            <span className="font-serif-soil font-extrabold text-white text-xs">
-              ₹{payload[0].value} {unit}
-            </span>
-          </div>
-          {payload[1] && (
-            <div className="flex justify-between items-center gap-2 text-amber-200">
-              <span>State APMC Avg:</span>
-              <span className="font-bold">₹{payload[1].value}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-  return null;
-};
 
 export const MarketScreen: React.FC<MarketScreenProps> = ({
+  currentLanguage = 'English',
   onNavigate,
   onShowToast,
   onOpenOriginModal,
-  onOpenQRScanner
+  onOpenQRScanner,
+  isOffline = false,
+  registerBackHandler
 }) => {
+  const isHindi = currentLanguage === 'Hindi';
+  const { rates, isLoading, isStale, lastUpdated, provider, disclaimer, refetch } = useMarketRates();
+
   const [activeTab, setActiveTab] = useState<'all' | 'vegetables' | 'grains' | 'fruits'>('all');
   const [selectedCrop, setSelectedCrop] = useState<MandiPriceItem | null>(null);
-  const [chartCropId, setChartCropId] = useState<string>('m-1'); // Default to Tomato
+  const [chartCropId, setChartCropId] = useState<string>('m-1');
   const [selectedMandi, setSelectedMandi] = useState<string>('all');
 
-  const filteredPrices = MANDI_PRICES.filter((item) => {
+  useEffect(() => {
+    if (!registerBackHandler) return;
+    registerBackHandler(() => {
+      if (selectedCrop) {
+        setSelectedCrop(null);
+        return true;
+      }
+      return false;
+    });
+    return () => registerBackHandler(null);
+  }, [registerBackHandler, selectedCrop]);
+
+  const formattedUpdated = (() => {
+    if (!lastUpdated) return null;
+    try {
+      return new Date(lastUpdated).toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return null;
+    }
+  })();
+
+  const filteredPrices = rates.filter((item) => {
     const matchCategory = activeTab === 'all' || item.category === activeTab;
-    const matchMandi = selectedMandi === 'all' || item.mandi.includes(selectedMandi);
+    const matchMandi = selectedMandi === 'all' || item.mandi.toLowerCase().includes(selectedMandi.toLowerCase());
     return matchCategory && matchMandi;
   });
 
-  const activeChartCrop = MANDI_PRICES.find((m) => m.id === chartCropId) || MANDI_PRICES[0];
-
-  const minPrice = Math.min(...activeChartCrop.history.map((h) => h.price));
-  const maxPrice = Math.max(...activeChartCrop.history.map((h) => h.price));
-
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--cream)]">
-      {/* Header */}
-      <div
-        className="px-4 pt-3.5 pb-3 flex-shrink-0 text-white"
-        style={{ backgroundColor: 'var(--soil)' }}
-      >
-        <div className="flex items-center justify-between">
+    <div className="flex-1 flex flex-col bg-[var(--cream)] text-[var(--text)] overflow-x-hidden">
+      {/* Header Banner */}
+      <div className="bg-[#183D2A] text-white border-b border-white/10">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-serif-soil text-xl font-bold text-white">
-              Market Mandi Prices
-            </h2>
-            <p className="text-[11px] text-white/80 mt-0.5 font-medium">
-              Live Mandi Rates · Verified APMC Benchmarks
+            <h1 className="font-serif-soil text-xl sm:text-2xl font-bold text-white">
+              {isHindi ? 'मंडी भाव विश्लेषण' : 'Mandi Price Intelligence'}
+            </h1>
+            <p className="text-sm text-[#F8F6EF]/80 mt-0.5 leading-snug">
+              {isHindi
+                ? 'प्रमुख भारतीय मंडियों के भाव और 7-दिन का रुझान'
+                : 'Regional APMC rates and 7-day movement'}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
-            {onOpenQRScanner && (
-              <button
-                onClick={onOpenQRScanner}
-                className="px-2.5 py-1 rounded-xl bg-white/20 border border-white/25 text-white text-[10px] font-semibold flex items-center gap-1 hover:bg-white/30 transition-transform active:scale-95 shadow-xs cursor-pointer"
-                title="Scan Physical Produce Tag"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Scan Tag</span>
-              </button>
-            )}
-            <button
-              onClick={() => onOpenOriginModal?.()}
-              className="px-2.5 py-1 rounded-xl bg-[#6BBF6B]/30 border border-[#6BBF6B]/40 text-emerald-100 text-[10px] font-bold flex items-center gap-1 hover:bg-[#6BBF6B]/40 transition-transform active:scale-95 cursor-pointer"
-              title="Trace Produce Origin on Blockchain"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Trace</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
-      {/* Main Body */}
-      <div className="flex-1 overflow-y-auto no-scrollbar p-3.5 space-y-3.5">
-        {/* Mandi Intelligence Provider Banner & Disclaimer */}
-        <div className="bg-emerald-950/40 border border-emerald-600/30 rounded-xl p-2.5 text-[10px] text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
-          <span className="text-sm shrink-0">🏛️</span>
-          <div>
-            <span className="font-bold block text-emerald-800 dark:text-emerald-300">
-              Provider: Soil Mates Mandi Intelligence Network (Demonstration Model)
-            </span>
-            <span>
-              Benchmark APMC rates compiled for Madhya Pradesh & Maharashtra mandis. Connect official Agmarknet / e-NAM feeds in production settings.
-            </span>
-          </div>
-        </div>
-
-        {/* RECHARTS HISTORICAL PRICE TRENDS COMPONENT */}
-        <MarketPriceTrend
-          onSelectCrop={(crop) => {
-            setSelectedCrop(crop);
-            setChartCropId(crop.id);
-          }}
-        />
-
-        {/* AI Forecast Banner */}
-        <div className="bg-[var(--leaf-pale)] border border-[rgba(45,106,45,0.2)] rounded-2xl p-3.5 shadow-xs">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--leaf2)] mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-            <span>🤖 AI Price Forecast & Procurement Signals</span>
-          </div>
-
-          <div className="space-y-1.5 text-[11px] text-[var(--text2)]">
-            <div className="flex justify-between items-center bg-white/60 rounded-lg px-2 py-1">
-              <span>🍅 Tomato — demand surging (+18% expected)</span>
-              <strong className="text-emerald-700 font-bold">Hold for Peak</strong>
-            </div>
-            <div className="flex justify-between items-center bg-white/60 rounded-lg px-2 py-1">
-              <span>🧅 Onion — high arrivals from Nashik</span>
-              <strong className="text-rose-700 font-bold">Sell Now</strong>
-            </div>
-            <div className="flex justify-between items-center bg-white/60 rounded-lg px-2 py-1">
-              <span>🌾 Wheat — strong flour mill booking</span>
-              <strong className="text-amber-800 font-bold">Stable Buy</strong>
-            </div>
-          </div>
-        </div>
-
-        {/* Category & Mandi Filter Tabs */}
-        <div className="space-y-2">
-          {/* Category Chips */}
-          <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
-            {[
-              { id: 'all', label: 'All Items' },
-              { id: 'vegetables', label: '🥦 Vegetables' },
-              { id: 'grains', label: '🌾 Grains & Pulses' },
-              { id: 'fruits', label: '🍎 Fruits' }
-            ].map((tab) => (
-              <motion.button
-                key={tab.id}
-                whileTap={{ scale: 0.92 }}
-                whileHover={{ scale: 1.03 }}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-[var(--soil)] text-[#EDD9B8] shadow-sm'
-                    : 'bg-[var(--cream2)] text-[var(--text2)] border border-[var(--border)] hover:bg-[var(--leaf-pale)]'
-                }`}
-              >
-                {tab.label}
-              </motion.button>
-            ))}
-          </div>
-
-          {/* Mandi Selector */}
-          <div className="flex items-center gap-2 bg-[var(--cream2)] border border-[var(--border)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--text2)]">
-            <Filter className="w-3 h-3 text-[var(--text3)]" />
-            <span className="text-[10px] font-bold text-[var(--text3)]">Mandi:</span>
-            <select
-              value={selectedMandi}
-              onChange={(e) => {
-                setSelectedMandi(e.target.value);
-                onShowToast(`Filtered by ${e.target.value === 'all' ? 'All Mandis' : e.target.value}`);
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <TactileButton
+              onClick={() => {
+                refetch();
+                onShowToast(isHindi ? 'मंडी भाव ताज़ा किए जा रहे हैं...' : 'Refreshing Mandi rates...');
               }}
-              className="bg-transparent text-xs font-bold text-[var(--text)] outline-none flex-1 cursor-pointer"
+              className="min-h-[48px] px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm sm:text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <option value="all">All MP Mandis (Karond, Sehore, Vidisha, Indore)</option>
-              <option value="Karond">Karond Mandi, Bhopal</option>
-              <option value="Sehore">Sehore Mandi</option>
-              <option value="Vidisha">Vidisha Mandi</option>
-              <option value="Indore">Indore Mandi</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Mandi Rate Board List */}
-        <div className="bg-[var(--white)] rounded-2xl p-3 border border-[var(--border)] shadow-xs">
-          <div className="flex items-center justify-between pb-2 mb-1 border-b border-[var(--leaf-pale)]">
-            <h4 className="font-serif-soil text-xs font-bold text-[var(--text)]">
-              Mandi Rate Board ({filteredPrices.length})
-            </h4>
-            <span className="text-[10px] text-[var(--text3)]">Tap crop for chart & origin</span>
-          </div>
-
-          <div className="divide-y divide-[var(--leaf-pale)]">
-            {filteredPrices.map((item) => (
-              <motion.div
-                key={item.id}
-                whileTap={{ scale: 0.98 }}
-                whileHover={{ scale: 1.01 }}
-                onClick={() => {
-                  setSelectedCrop(item);
-                  setChartCropId(item.id);
-                }}
-                className="py-2.5 flex items-center justify-between cursor-pointer hover:bg-[var(--leaf-pale)]/30 rounded-lg px-1 transition-colors"
+              <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+              </motion.span>
+              <span>{isHindi ? 'ताज़ा करें' : 'Refresh'}</span>
+            </TactileButton>
+            {onOpenQRScanner && (
+              <TactileButton
+                onClick={onOpenQRScanner}
+                className="min-h-[48px] px-3.5 rounded-xl bg-[#347A45] hover:bg-[#2A6839] text-white text-sm sm:text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="text-2xl flex-shrink-0">{item.emoji}</span>
-                  <div>
-                    <div className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                      <span>{item.crop}</span>
-                      {item.demandStatus === 'HIGH' && (
-                        <span className="bg-emerald-100 text-emerald-800 text-[8px] font-extrabold px-1 rounded">
-                          HIGH DEMAND
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10px] text-[var(--text3)]">
-                      {item.unit} · {item.mandi.split(',')[0]}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <div className="font-serif-soil text-sm font-extrabold text-[var(--text)]">
-                    ₹{item.price}
-                  </div>
-                  <div
-                    className={`text-[10px] font-bold flex items-center justify-end gap-0.5 ${
-                      item.changeType === 'up' ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    {item.changeType === 'up' ? (
-                      <TrendingUp className="w-3 h-3" />
-                    ) : (
-                      <TrendingDown className="w-3 h-3" />
-                    )}
-                    <span>
-                      {item.changeType === 'up' ? '+' : '-'}
-                      {item.changePercent}%
-                    </span>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <Camera className="w-4 h-4" />
+                </motion.span>
+                <span>{isHindi ? 'टैग स्कैन' : 'Scan Tag'}</span>
+              </TactileButton>
+            )}
           </div>
         </div>
-
-        {/* Sell CTA Strip */}
-        <div className="bg-[var(--amber-pale)] border border-[var(--amber)]/20 rounded-2xl p-3 flex items-center justify-between shadow-xs">
-          <div>
-            <div className="text-xs font-bold text-[var(--amber)]">Have harvest to sell?</div>
-            <div className="text-[10px] text-[var(--text3)]">Lock peak rates directly with verified buyers</div>
-          </div>
-          <button
-            onClick={() => onNavigate('s-sell')}
-            className="px-3 py-1.5 rounded-xl bg-[var(--soil)] text-[#EDD9B8] text-xs font-bold shadow-sm hover:bg-[var(--soil2)] transition-transform active:scale-95"
-          >
-            List Now →
-          </button>
-        </div>
-
-        <div className="h-4"></div>
       </div>
 
-      {/* Interactive Crop Trend & Traceability Modal */}
-      {selectedCrop && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 sm:p-4">
-          <div className="w-full max-w-sm bg-[var(--cream)] rounded-2xl p-4 border border-white/30 shadow-2xl space-y-3 animate-in fade-in zoom-in-95 duration-200 max-h-[85vh] overflow-y-auto no-scrollbar">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-3xl">{selectedCrop.emoji}</span>
-                <div>
-                  <h3 className="font-serif-soil text-base font-bold text-[var(--text)]">
-                    {selectedCrop.crop} Market Intelligence
+      {/* Main Content */}
+      <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-6 space-y-5">
+        {(isOffline || isStale) && (
+          <div className="rounded-2xl bg-[var(--amber-pale)] border border-[#D99B36]/45 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0 text-[var(--text)]">
+              <Clock className="w-4 h-4 text-[#A6701B] shrink-0" />
+              <span className="font-semibold leading-snug">
+                {isHindi
+                  ? `सहेजे गए मंडी भाव दिखाए जा रहे हैं${formattedUpdated ? ` (अपडेट: ${formattedUpdated})` : ''}।`
+                  : `Showing saved mandi benchmarks${formattedUpdated ? ` (Updated ${formattedUpdated})` : ''}.`}
+              </span>
+            </div>
+            <TactileButton
+              onClick={() => void refetch()}
+              className="min-h-[48px] px-3.5 rounded-xl bg-[#183D2A] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#D99B36]" />
+              <span>{isHindi ? 'पुनः प्रयास' : 'Retry'}</span>
+            </TactileButton>
+          </div>
+        )}
+
+        {/* Provider Disclosure */}
+        <div className="rounded-2xl bg-[var(--leaf-pale)] border border-[var(--border)] p-3.5 sm:p-4 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-[var(--leaf)] shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <div className="font-bold text-[var(--text)]">{provider}</div>
+            <p className="text-xs sm:text-sm text-[var(--text2)] mt-0.5 leading-snug">{disclaimer}</p>
+          </div>
+        </div>
+
+        {/* Two-Column Desktop Split */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+          {/* Left: Chart & Market Signals */}
+          <div className="lg:col-span-7 space-y-4">
+            <MarketPriceTrend
+              rates={rates}
+              selectedCropId={chartCropId}
+              onSelectCrop={(crop) => {
+                setChartCropId(crop.id);
+              }}
+            />
+
+            <div className="rounded-2xl bg-[var(--amber-pale)] border border-[#D99B36]/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+              <div>
+                <h3 className="font-serif-soil text-base font-bold text-[var(--text)]">
+                  {isHindi ? 'बेचने के लिए उपज तैयार है?' : 'Have Harvest Ready to List?'}
+                </h3>
+                <p className="text-sm text-[var(--text2)] mt-0.5 leading-snug">
+                  {isHindi
+                    ? 'अपनी फसल सीधे खरीदारों को बेचें।'
+                    : 'Publish directly to buyers at your preferred rate.'}
+                </p>
+              </div>
+              <TactileButton
+                onClick={() => onNavigate('s-sell')}
+                className="w-full sm:w-auto min-h-[48px] px-4 rounded-xl bg-[#183D2A] hover:bg-[#347A45] text-white text-sm font-bold shrink-0 cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <TrendingUp className="w-4 h-4 text-[#D99B36]" />
+                </motion.span>
+                <span>{isHindi ? 'फसल लिस्ट करें' : 'List Harvest'}</span>
+              </TactileButton>
+            </div>
+          </div>
+
+          {/* Right: Filters & Mandi Rate Board */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* Swipeable Filters */}
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
+              {[
+                { id: 'all', label: isHindi ? 'सभी' : 'All' },
+                { id: 'vegetables', label: isHindi ? 'सब्ज़ियाँ' : 'Vegetables' },
+                { id: 'grains', label: isHindi ? 'अनाज' : 'Grains' },
+                { id: 'fruits', label: isHindi ? 'फल' : 'Fruits' }
+              ].map((tab) => (
+                <TactileButton
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`min-h-[48px] px-4 rounded-xl text-sm sm:text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                    activeTab === tab.id
+                      ? 'bg-[#183D2A] text-white'
+                      : 'bg-[var(--white)] text-[var(--text2)] border border-[var(--border)]'
+                  }`}
+                >
+                  {tab.label}
+                </TactileButton>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2.5 bg-[var(--white)] border border-[var(--border)] rounded-xl px-3 min-h-[48px]">
+              <Filter className="w-4 h-4 text-[var(--text3)] shrink-0" />
+              <select
+                aria-label="Filter by APMC Mandi"
+                value={selectedMandi}
+                onChange={(e) => setSelectedMandi(e.target.value)}
+                className="bg-transparent text-sm font-bold text-[var(--text)] outline-none flex-1 min-h-[48px] cursor-pointer"
+              >
+                <option value="all">{isHindi ? 'सभी मंडी केंद्र' : 'All Regional Mandis'}</option>
+                <option value="Karond">Karond Mandi, Bhopal</option>
+                <option value="Sehore">Sehore Mandi</option>
+                <option value="Vidisha">Vidisha Mandi</option>
+                <option value="Indore">Indore Mandi</option>
+              </select>
+            </div>
+
+            {/* Rate Board */}
+            <div className="bg-[var(--white)] rounded-2xl p-4 border border-[var(--border)] space-y-3">
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+                <h2 className="font-serif-soil text-base font-bold text-[var(--text)]">
+                  {isHindi ? `भाव तालिका (${filteredPrices.length})` : `Rate Board (${filteredPrices.length})`}
+                </h2>
+                <span className="text-xs text-[var(--text3)]">
+                  {isHindi ? 'विवरण के लिए टैप करें' : 'Tap to inspect'}
+                </span>
+              </div>
+
+              {filteredPrices.length === 0 ? (
+                <div className="py-6 text-center space-y-2.5">
+                  <p className="text-sm text-[var(--text3)]">
+                    {isHindi
+                      ? 'इस फ़िल्टर के लिए कोई मंडी भाव नहीं मिला।'
+                      : 'No rates matched your selected filter.'}
+                  </p>
+                  <TactileButton
+                    onClick={() => {
+                      setActiveTab('all');
+                      setSelectedMandi('all');
+                    }}
+                    className="min-h-[48px] px-4 rounded-xl bg-[#183D2A] text-white text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                      <RefreshCw className="w-4 h-4 text-[#D99B36]" />
+                    </motion.span>
+                    <span>{isHindi ? 'सभी दिखाएं' : 'Reset Filters'}</span>
+                  </TactileButton>
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--border)]">
+                  {filteredPrices.map((item) => (
+                    <TactileButton
+                      key={item.id}
+                      onClick={() => {
+                        setChartCropId(item.id);
+                        setSelectedCrop(item);
+                      }}
+                      className="w-full min-h-[56px] py-3 flex items-center justify-between text-left hover:bg-[var(--cream2)] px-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="text-2xl shrink-0">
+                          {item.emoji}
+                        </motion.span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-[var(--text)] truncate">
+                            {item.crop}
+                          </div>
+                          <div className="text-xs text-[var(--text3)] truncate">
+                            {item.unit} · {item.mandi}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="font-serif-soil text-base font-bold text-[var(--text)] tabular-nums">
+                          ₹{item.price}
+                        </div>
+                        <div
+                          className={`text-xs font-bold flex items-center justify-end gap-0.5 tabular-nums ${
+                            item.changeType === 'up' ? 'text-[var(--leaf)]' : 'text-[var(--coral)]'
+                          }`}
+                        >
+                          {item.changeType === 'up' ? (
+                            <TrendingUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <TrendingDown className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {item.changeType === 'up' ? '+' : '-'}
+                            {item.changePercent}%
+                          </span>
+                        </div>
+                      </div>
+                    </TactileButton>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Crop Detail Bottom Sheet Modal */}
+      <BottomSheetModal
+        isOpen={Boolean(selectedCrop)}
+        onClose={() => setSelectedCrop(null)}
+        maxWidthClass="sm:max-w-md"
+        ariaLabel={selectedCrop?.crop || 'Crop price detail'}
+      >
+        {selectedCrop && (
+          <div className="p-5 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-3xl shrink-0">{selectedCrop.emoji}</span>
+                <div className="min-w-0">
+                  <h3 className="font-serif-soil text-lg font-bold text-[var(--text)] truncate">
+                    {selectedCrop.crop}
                   </h3>
-                  <p className="text-[10px] text-[var(--text3)]">{selectedCrop.mandi}</p>
+                  <p className="text-xs text-[var(--text3)] truncate">{selectedCrop.mandi}</p>
                 </div>
               </div>
-              <button
+              <TactileButton
                 onClick={() => setSelectedCrop(null)}
-                className="w-7 h-7 rounded-full bg-[var(--cream2)] text-[var(--soil)] flex items-center justify-center font-bold text-xs"
+                aria-label="Close modal"
+                className="min-h-[48px] min-w-[48px] rounded-xl bg-[var(--cream2)] text-[var(--text)] flex items-center justify-center cursor-pointer shrink-0"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <X className="w-4 h-4" />
+                </motion.span>
+              </TactileButton>
             </div>
 
-            {/* Price Snapshot */}
-            <div className="grid grid-cols-3 gap-2 text-center bg-white rounded-xl p-2.5 border border-[var(--border)]">
-              <div>
-                <div className="text-[9px] text-[var(--text3)] uppercase">Current Rate</div>
-                <div className="font-serif-soil text-base font-extrabold text-[var(--leaf)]">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)]">
+                <div className="text-xs text-[var(--text3)]">Current</div>
+                <div className="font-serif-soil text-base font-bold text-[var(--leaf)] tabular-nums">
                   ₹{selectedCrop.price}
                 </div>
               </div>
-              <div>
-                <div className="text-[9px] text-[var(--text3)] uppercase">7-Day High</div>
-                <div className="font-serif-soil text-base font-extrabold text-[var(--text)]">
+              <div className="p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)]">
+                <div className="text-xs text-[var(--text3)]">7d High</div>
+                <div className="font-serif-soil text-base font-bold text-[var(--text)] tabular-nums">
                   ₹{Math.max(...selectedCrop.history.map((h) => h.price))}
                 </div>
               </div>
-              <div>
-                <div className="text-[9px] text-[var(--text3)] uppercase">7-Day Low</div>
-                <div className="font-serif-soil text-base font-extrabold text-[var(--text3)]">
+              <div className="p-3 rounded-xl bg-[var(--cream2)] border border-[var(--border)]">
+                <div className="text-xs text-[var(--text3)]">7d Low</div>
+                <div className="font-serif-soil text-base font-bold text-[var(--text3)] tabular-nums">
                   ₹{Math.min(...selectedCrop.history.map((h) => h.price))}
                 </div>
               </div>
             </div>
 
-            {/* Mini Line Chart inside modal */}
-            <div className="bg-[var(--cream2)] rounded-xl p-2 border border-[var(--border)]">
-              <div className="text-[10px] font-bold text-[var(--text2)] mb-1 flex items-center justify-between">
-                <span>7-Day Price Movement</span>
-                <span className="text-emerald-700 font-bold">
-                  {selectedCrop.changeType === 'up' ? '+' : '-'}
-                  {selectedCrop.changePercent}%
-                </span>
-              </div>
-              <div className="h-28 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={selectedCrop.history}
-                    margin={{ top: 5, right: 5, left: -25, bottom: 0 }}
-                  >
-                    <CartesianGrid strokeDasharray="2 2" stroke="rgba(45, 106, 45, 0.15)" />
-                    <XAxis dataKey="day" tick={{ fontSize: 9, fill: '#665D4F' }} />
-                    <YAxis tick={{ fontSize: 9, fill: '#665D4F' }} domain={['dataMin - 1', 'dataMax + 1']} />
-                    <Tooltip content={<CustomTooltip unit={selectedCrop.unit.split('·')[0].trim()} />} />
-                    <Line
-                      type="monotone"
-                      dataKey="price"
-                      stroke="#2D6A2D"
-                      strokeWidth={2}
-                      dot={{ r: 2.5 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+            <div className="h-36 w-full bg-[var(--cream2)] rounded-xl p-2 border border-[var(--border)] min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={selectedCrop.history} margin={{ top: 6, right: 8, left: -10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="day" interval={0} tick={{ fontSize: 10, fill: 'var(--text3)' }} />
+                  <YAxis width={38} tick={{ fontSize: 10, fill: 'var(--text3)' }} domain={['dataMin - 2', 'dataMax + 2']} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="price" stroke="#347A45" strokeWidth={2} dot={{ r: 3 }} />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
 
-            {/* Recommendation Note */}
-            <div className="bg-[var(--leaf-pale)] border border-[var(--leaf2)]/30 rounded-xl p-2.5 text-xs text-[var(--leaf2)]">
-              <strong>Mandi Intelligence:</strong> {selectedCrop.trendNote}. Recommendation is to{' '}
-              {selectedCrop.changeType === 'up' ? 'hold for peak prices' : 'sell lot immediately'}.
+            <div className="p-3 rounded-xl bg-[var(--leaf-pale)] text-sm text-[var(--text)] leading-snug">
+              <strong>Note:</strong> {selectedCrop.trendNote}.
             </div>
 
-            {/* Action Buttons */}
-            <div className="space-y-2 pt-1">
-              <button
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <TactileButton
                 onClick={() => {
                   setSelectedCrop(null);
                   onOpenOriginModal?.();
                 }}
-                className="w-full py-2.5 rounded-xl text-xs font-bold bg-[var(--leaf)] text-white shadow-xs flex items-center justify-center gap-1.5 transition-transform active:scale-95"
+                className="min-h-[48px] px-4 rounded-xl bg-[var(--cream2)] border border-[var(--border)] text-sm font-bold text-[var(--text)] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>View Blockchain Traceability Journey →</span>
-              </button>
-
-              <button
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <ShieldCheck className="w-4 h-4 text-[var(--leaf)]" />
+                </motion.span>
+                <span>Origin Record</span>
+              </TactileButton>
+              <TactileButton
                 onClick={() => {
                   setSelectedCrop(null);
                   onNavigate('s-sell');
                 }}
-                className="w-full py-2 rounded-xl text-xs font-bold text-[#EDD9B8] shadow-sm"
-                style={{ backgroundColor: 'var(--soil)' }}
+                className="min-h-[48px] px-4 rounded-xl bg-[#183D2A] text-white text-sm font-bold cursor-pointer flex items-center justify-center gap-1.5"
               >
-                List {selectedCrop.crop} for Sale
-              </button>
+                <motion.span whileTap={ICON_BOUNCE_WHILE_TAP} className="inline-flex">
+                  <TrendingUp className="w-4 h-4 text-[#D99B36]" />
+                </motion.span>
+                <span>Sell {selectedCrop.crop}</span>
+              </TactileButton>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </BottomSheetModal>
     </div>
   );
 };
+

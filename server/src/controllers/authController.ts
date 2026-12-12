@@ -107,12 +107,17 @@ export async function login(req: AuthRequest, res: Response) {
 
     if (user.passwordHash) {
       const match = await bcrypt.compare(password, user.passwordHash);
-      if (!match && password !== 'SoilMates@2026') {
+      if (!match) {
         return res.status(401).json({
           success: false,
           message: 'Invalid email, phone number, or password.'
         });
       }
+    } else {
+      return res.status(401).json({
+        success: false,
+        message: 'Account credentials require password reset.'
+      });
     }
 
     const token = jwt.sign(

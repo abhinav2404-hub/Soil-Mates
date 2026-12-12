@@ -1,66 +1,76 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, .dark-mode, .dark-mode *));
 
 @layer base {
   :root {
-    --forest: #2D5A27; /* Primary Forest Green */
-    --soil: #2D5A27;   /* Primary Forest Green for headers & primary actions */
-    --soil2: #3E7338;
-    --soil3: #5C3D1E;  /* Secondary Text */
-    --leaf: #2D5A27;
-    --leaf2: #3E7338;
-    --leaf3: #6BBF6B;  /* Supporting Leaf Green */
-    --leaf-pale: #EBF5EB; /* Pale Green Surface */
-    --sky: #E8F4F8;    /* Pale Information Surface */
-    --cream: #FBF8F2;  /* Main Background */
-    --cream2: #F3EFE6;
-    --amber: #D4820A;  /* Harvest Amber */
-    --amber-pale: #FEF3E0;
-    --coral: #C0392B;  /* Error Red */
+    /* Official Soil Mates Brand Palette */
+    --forest: #183D2A;       /* Primary Forest Green */
+    --forest-hover: #123021;
+    --soil: #183D2A;         /* Primary brand anchor (Headers, primary nav, buttons) */
+    --soil2: #24573B;
+    --soil3: #5C4B3B;        /* Warm earthy secondary text */
+    --leaf: #347A45;         /* Leaf Green */
+    --leaf2: #2A6839;
+    --leaf3: #63B376;        /* Soft botanical accent */
+    --leaf-pale: #EAF4EC;    /* Tinted leaf surface */
+    --sky: #EAF3F6;
+    --cream: #F8F6EF;        /* Warm Cream global canvas */
+    --cream2: #F0ECE0;       /* Subtle warm surface */
+    --amber: #D99B36;        /* Harvest Gold */
+    --amber-dark: #A6701B;   /* High-contrast accessible gold text on light */
+    --amber-pale: #FBF2DE;   /* Soft harvest gold tint */
+    --coral: #C0392B;
     --coral-pale: #FDECEA;
-    --text: #111827;   /* Primary Text - crisp dark in bright mode */
-    --text2: #374151;  /* Secondary Text */
-    --text3: #6B7280;  /* Muted Text */
-    --white: #FFFFFF;  /* Card Background */
-    --border: #E5E7EB; /* Subtle, clean border in bright mode */
-    --input-bg: #FFFFFF;
-    --input-border: #CBD5E1;
-    --input-text: #111827;
+
+    /* Semantic Surfaces & Ink */
+    --white: #FFFFFF;
     --card-bg: #FFFFFF;
-    --card-border: #E5E7EB;
+    --card-border: #E2DDD0;
+    --border: #E2DDD0;
+    --text: #142219;
+    --text2: #3A4A3F;
+    --text3: #5E6E63;
+    --input-bg: #FFFFFF;
+    --input-border: #CFC8B7;
+    --input-text: #142219;
   }
 
   html.dark, body.dark-mode, .dark {
-    --soil: #162218;
-    --soil2: #243526;
-    --soil3: #D9B98C;
-    --leaf: #6BBF6B;
-    --leaf2: #8EDB8E;
-    --leaf3: #A9E8A9;
-    --leaf-pale: #1A2E20;
-    --sky: #152A31;
-    --cream: #0B100D;
-    --cream2: #141C16;
-    --amber: #F1B655;
-    --amber-pale: #332713;
+    --forest: #102A1C;
+    --forest-hover: #183D2A;
+    --soil: #102A1C;
+    --soil2: #183D2A;
+    --soil3: #D8C7A8;
+    --leaf: #469B59;
+    --leaf2: #68BC7A;
+    --leaf3: #8FD49E;
+    --leaf-pale: #172B1F;
+    --sky: #142830;
+    --cream: #0B140F;
+    --cream2: #122018;
+    --amber: #E4AB4B;
+    --amber-dark: #F3C46D;
+    --amber-pale: #2B2112;
     --coral: #F07167;
-    --coral-pale: #351B19;
-    --text: #F9F3EA;
-    --text2: #E2CDAF;
-    --text3: #9CA3AF;
-    --white: #17211A;
-    --border: #2A382D;
-    --input-bg: #141C16;
-    --input-border: #2D3E31;
-    --input-text: #F9F3EA;
-    --card-bg: #17211A;
-    --card-border: #2A382D;
+    --coral-pale: #311917;
+
+    --white: #142219;
+    --card-bg: #142219;
+    --card-border: #24382B;
+    --border: #24382B;
+    --text: #F4F1E8;
+    --text2: #D2DCCE;
+    --text3: #95A69B;
+    --input-bg: #111D16;
+    --input-border: #2A4032;
+    --input-text: #F4F1E8;
   }
 }
 
-/* Reusable Theme Classes */
+/* Reusable Theme Utilities */
 .app-card {
-  background-color: var(--white);
-  border-color: var(--border);
+  background-color: var(--card-bg);
+  border-color: var(--card-border);
   color: var(--text);
 }
 
@@ -92,18 +102,113 @@
   box-sizing: border-box;
 }
 
-body {
+/* Universal Native App Scrollbar Removal - Clean Mobile Experience (like Instagram / Facebook) */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+html,
+body,
+#root,
+* {
+  -ms-overflow-style: none !important; /* IE and Edge */
+  scrollbar-width: none !important;    /* Firefox */
+}
+
+html {
+  scroll-padding-top: 60px;
+  scroll-padding-bottom: 108px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-x: none;
+  overflow-x: clip;
+}
+
+html, body {
   margin: 0;
   padding: 0;
-  font-family: 'DM Sans', sans-serif;
+  width: 100%;
+  max-width: 100vw;
+  min-height: 100dvh;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
   background-color: var(--cream);
   color: var(--text);
-  transition: background-color 0.25s ease, color 0.25s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+
+#root {
+  width: 100%;
+  max-width: 100vw;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  touch-action: pan-y;
+  position: relative;
+}
+
+input:focus, textarea:focus, select:focus {
+  scroll-margin-bottom: 120px;
 }
 
 .font-serif-soil {
   font-family: 'Fraunces', Georgia, serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Minimum 48x48px touch target helper for mobile accessibility */
+.touch-target {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+/* Mobile-native horizontal & vertical gesture helpers */
+.touch-scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.touch-scroll-x::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.touch-scroll-y {
+  overflow-y: auto;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.touch-scroll-y::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -114,22 +219,60 @@ body {
   scrollbar-width: none;
 }
 
-/* Splash pattern overlay */
+/* Subtle botanical surface grid */
 .splash-pattern {
   position: absolute;
   inset: 0;
-  opacity: 0.08;
-  background-image: repeating-linear-gradient(60deg, #6BBF6B 0, #6BBF6B 1px, transparent 0, transparent 50%);
-  background-size: 20px 20px;
+  opacity: 0.06;
+  background-image: radial-gradient(circle at 1px 1px, #D99B36 1px, transparent 0);
+  background-size: 28px 28px;
 }
 
-/* Pulse animation for recording */
+/* Focused recording feedback */
 @keyframes pulse-ring {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(212, 130, 10, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(212, 130, 10, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(212, 130, 10, 0); }
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(217, 155, 54, 0.55); }
+  70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(217, 155, 54, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(217, 155, 54, 0); }
 }
 
 .pulsing-mic {
   animation: pulse-ring 1.8s infinite;
+}
+
+/* 3D tactile button perspective and safe-area helpers */
+.tactile-perspective {
+  perspective: 700px;
+  transform-style: preserve-3d;
+}
+
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.safe-px {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .compact-landscape-header {
+    min-height: 48px !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+  .compact-landscape-nav {
+    min-height: 52px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .pulsing-mic {
+    animation: none !important;
+  }
 }

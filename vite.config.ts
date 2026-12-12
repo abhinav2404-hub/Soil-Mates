@@ -1,16 +1,17 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig } from 'vite';
-import { VitePWA } from 'vite-plugin-pwa';
+import { defineConfig, PluginOption } from 'vite';
 
-export default defineConfig(() => {
-  return {
-    plugins: [
-      react(),
-      tailwindcss(),
+export default defineConfig(async ({ command }) => {
+  const plugins: PluginOption[] = [react(), tailwindcss()];
+
+  if (command === 'build') {
+    const { VitePWA } = await import('vite-plugin-pwa');
+    plugins.push(
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: false,
         includeAssets: [
           'favicon.png',
           'apple-touch-icon.png',
@@ -24,10 +25,10 @@ export default defineConfig(() => {
           name: 'Soil Mates - Crop Doctor & Agri Marketplace',
           short_name: 'Soil Mates',
           description: 'AI-powered crop disease diagnosis, live mandi prices, direct farmer marketplace, and blockchain produce traceability.',
-          theme_color: '#2D5A27',
-          background_color: '#FBF8F2',
+          theme_color: '#183D2A',
+          background_color: '#F8F6EF',
           display: 'standalone',
-          orientation: 'portrait',
+          orientation: 'any',
           start_url: '/',
           scope: '/',
           categories: ['agriculture', 'shopping', 'productivity', 'utilities'],
@@ -55,6 +56,7 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -87,11 +89,14 @@ export default defineConfig(() => {
           ]
         },
         devOptions: {
-          enabled: true,
-          type: 'module'
+          enabled: false
         }
       })
-    ],
+    );
+  }
+
+  return {
+    plugins,
     resolve: {
       alias: {
         '@': path.resolve(process.cwd(), '.')
@@ -100,15 +105,10 @@ export default defineConfig(() => {
     server: {
       host: '0.0.0.0',
       port: 3000,
-      // HMR is disabled in AI Studio dev iframe environment
+      // HMR & WebSocket server are disabled in AI Studio dev iframe environment
       hmr: false,
-      watch: null,
-      proxy: {
-        '/api': {
-          target: 'http://localhost:3000',
-          changeOrigin: true
-        }
-      }
+      ws: false as const,
+      watch: null
     }
   };
 });

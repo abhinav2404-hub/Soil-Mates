@@ -3,6 +3,8 @@ import { ProduceItem } from '../types';
 import { api } from '../services/api';
 import { INITIAL_PRODUCTS } from '../data/agriData';
 
+const CACHE_KEY = 'soilMatesCachedProducts';
+
 export interface ProductFilters {
   search?: string;
   category?: string;
@@ -13,10 +15,42 @@ export interface ProductFilters {
   sellerId?: string;
 }
 
+interface CachedProductsPayload {
+  items: ProduceItem[];
+  lastUpdated: string;
+}
+
+function readCachedProducts(): CachedProductsPayload | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.items) && parsed.items.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read error
+  }
+  return null;
+}
+
+function saveCachedProducts(items: ProduceItem[]): string {
+  const now = new Date().toISOString();
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ items, lastUpdated: now }));
+  } catch {
+    // Ignore quota failure
+  }
+  return now;
+}
+
 export function useProducts(initialFilters: ProductFilters = {}) {
-  const [products, setProducts] = useState<ProduceItem[]>(INITIAL_PRODUCTS);
+  const cachedInit = readCachedProducts();
+  const [products, setProducts] = useState<ProduceItem[]>(cachedInit?.items || INITIAL_PRODUCTS);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isStale, setIsStale] = useState<boolean>(false);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(cachedInit?.lastUpdated || null);
   const [filters, setFilters] = useState<ProductFilters>(initialFilters);
 
   const fetchProducts = useCallback(async () => {
@@ -25,7 +59,6 @@ export function useProducts(initialFilters: ProductFilters = {}) {
     try {
       const res = await api.getProducts(filters);
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        // Map backend product data to ProduceItem format
         const mapped: ProduceItem[] = res.data.map((p: any) => ({
           id: p.id || p._id,
           name: p.name,
@@ -49,15 +82,22 @@ export function useProducts(initialFilters: ProductFilters = {}) {
           description: p.description || ''
         }));
         setProducts(mapped);
+        setIsStale(false);
+        setLastUpdated(saveCachedProducts(mapped));
       } else {
-        // Fallback to initial seed products if backend returns empty
-        setProducts(INITIAL_PRODUCTS);
+        const cached = readCachedProducts();
+        setProducts(cached?.items || INITIAL_PRODUCTS);
+        setIsStale(true);
       }
     } catch (err: any) {
       console.warn('[useProducts] API connection note:', err.message);
       setError(err.message);
-      // Keep initial products so user never sees a broken blank screen
-      setProducts(INITIAL_PRODUCTS);
+      setIsStale(true);
+      const cached = readCachedProducts();
+      setProducts(cached?.items || INITIAL_PRODUCTS);
+      if (cached?.lastUpdated) {
+        setLastUpdated(cached.lastUpdated);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -67,6 +107,14 @@ export function useProducts(initialFilters: ProductFilters = {}) {
     fetchProducts();
   }, [fetchProducts]);
 
+  const updateProducts = useCallback((updater: ProduceItem[] | ((prev: ProduceItem[]) => ProduceItem[])) => {
+    setProducts((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveCachedProducts(next);
+      return next;
+    });
+  }, []);
+
   const addProduct = async (productData: any) => {
     try {
       const res = await api.createProduct(productData);
@@ -75,8 +123,7 @@ export function useProducts(initialFilters: ProductFilters = {}) {
         return res.data;
       }
       throw new Error(res.message || 'Failed to list product');
-    } catch (err: any) {
-      // Local optimistic update
+    } catch {
       const newLocalItem: ProduceItem = {
         ...productData,
         id: `prod-${Date.now()}`,
@@ -85,7 +132,7 @@ export function useProducts(initialFilters: ProductFilters = {}) {
         vendorTrustScore: 98,
         repeatBuyerRate: 90
       };
-      setProducts((prev) => [newLocalItem, ...prev]);
+      updateProducts((prev) => [newLocalItem, ...prev]);
       return newLocalItem;
     }
   };
@@ -93,18 +140,21 @@ export function useProducts(initialFilters: ProductFilters = {}) {
   const deleteProduct = async (id: string) => {
     try {
       await api.deleteProduct(id);
-      setProducts((prev) => prev.filter((p) => p.id !== id));
+      updateProducts((prev) => prev.filter((p) => p.id !== id));
       return true;
-    } catch (err: any) {
-      setProducts((prev) => prev.filter((p) => p.id !== id));
+    } catch {
+      updateProducts((prev) => prev.filter((p) => p.id !== id));
       return true;
     }
   };
 
   return {
     products,
+    setProducts: updateProducts,
     isLoading,
     error,
+    isStale,
+    lastUpdated,
     filters,
     setFilters,
     refetch: fetchProducts,
