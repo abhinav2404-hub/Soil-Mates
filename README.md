@@ -10,7 +10,7 @@ Soil Mates is a full-stack React and TypeScript app for India's agricultural com
 - **Mandi market trends**: Interactive seven-day commodity price charts and profile alerts for price changes.
 - **Voice and languages**: English and Hindi support, speech synthesis, and voice-assisted access.
 - **Biometric unlock**: Fingerprint and Face ID support on compatible devices.
-- **PWA and Android**: Installable web app, Capacitor Android wrapper, downloadable APK, and Gradle build scripts.
+- **PWA and Android**: Installable web app, Capacitor Android wrapper, and Gradle build scripts.
 
 ## 🖼️ App previews
 
@@ -105,7 +105,7 @@ For detailed environment variable configurations (`JAVA_HOME`, `ANDROID_HOME`), 
   ```bash
   npm run build:apk
   ```
-  * *Output*: `/SoilMates.apk` (~32.4 MB ready-to-install package)
+  This creates an installable APK locally; generated APK files are not tracked in this repository.
 
 - **Gradle Release APK (`assembleRelease`)**:
   ```bash
@@ -164,7 +164,3 @@ server/
 android/         # Capacitor Android native wrapper project
 docs/            # Project documentation & architecture specs
 ```
-
----
-
-
