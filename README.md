@@ -19,6 +19,20 @@ These preview illustrations show the sign-in flow and Crop Doctor workflow. They
 | Sign-in | Crop Doctor |
 | --- | --- |
 | ![Soil Mates sign-in screen preview](./assets/screenshots/sign-in-preview.svg) | ![Soil Mates Crop Doctor workflow preview](./assets/screenshots/crop-doctor-preview.svg) |
+
+## 🌾 Project Impact & Market Insights
+
+Soil Mates is designed to make crop-care guidance, market information, direct selling, and produce traceability easier to access in one place. The dashboard below shows how those tools may support farmers and buyers.
+
+![Animated Soil Mates impact dashboard showing a sample mandi price line chart, four project capability areas, and an intended farmer-to-market pathway](./assets/impact/soil-mates-impact.svg)
+
+**How to read the dashboard:** The line chart uses seeded demo wheat prices from the app and is not a live market feed. The capability wheel and pathway describe intended support from project features; they are not measured social or economic outcomes. Soil Mates does not currently collect verified farmer income, crop-loss reduction, or adoption metrics.
+
+- **Crop care:** AI-assisted diagnosis can help farmers explore possible crop issues and treatment guidance sooner.
+- **Price clarity:** Mandi trend comparisons can help users review recent rates before making a selling decision.
+- **Market access:** Marketplace features bring farmer listings and buyers together, including bulk procurement flows.
+- **Trust and visibility:** Produce batch and delivery details support traceability across the supply journey.
+
 ---
 
 ## 🛠️ System Prerequisites & Setup Guide
