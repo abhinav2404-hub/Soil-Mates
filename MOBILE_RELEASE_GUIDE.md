@@ -24,7 +24,7 @@ These are Capacitor 8 platform requirements, not a promise that every device fea
    ```
 4. Rebuild the web bundle and sync the native project after changing web code or native plugins.
 
-A phone's `localhost` points to the phone itself, not your development computer. For local device testing, use your computer's LAN address and make sure the phone and computer can reach each other. Do not ship an HTTP development URL or API secret in the app. Keep Gemini and database credentials on the server.
+A phone's `localhost` points to the phone itself, not your development computer. For local device testing, use a reachable test API and make sure the phone can connect to it. The Capacitor config now blocks cleartext HTTP, mixed content, and WebView debugging; prefer an HTTPS test endpoint. If you temporarily enable HTTP for local debugging, use a separate uncommitted debug config and restore the secure settings before a release build. Do not ship an HTTP development URL or API secret in the app. Keep Gemini and database credentials on the server.
 
 ## Android
 
