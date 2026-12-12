@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="920" viewBox="0 0 1200 920" role="img" aria-labelledby="title desc">
+  <title id="title">Soil Mates: market trends and intended impact pathways</title>
+  <desc id="desc">Animated dashboard with a sample wheat mandi price line chart, a four-part impact wheel, and a farmer-to-market outcome pathway. Values and pathways are illustrative, not measured results.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102b22"/><stop offset="1" stop-color="#193d2e"/></linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#b6e56d"/><stop offset="1" stop-color="#46c49b"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif}.muted{fill:#b6c9bb}.white{fill:#f5f7ed}.label{fill:#d8e8d9;font-size:15px}.card{fill:#18382c;stroke:#40634d;stroke-width:1.4}
+      .draw{stroke-dasharray:900;stroke-dashoffset:900;animation:draw 2.8s ease-out forwards}
+      .rise{transform-box:fill-box;transform-origin:bottom;animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+      .pulse{animation:pulse 2.4s ease-in-out infinite}
+      @keyframes draw{to{stroke-dashoffset:0}}@keyframes rise{from{transform:scaleY(.05);opacity:.3}to{transform:scaleY(1);opacity:1}}@keyframes pulse{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+    </style>
+  </defs>
+  <rect width="1200" height="920" rx="30" fill="url(#bg)"/>
+  <circle cx="1090" cy="82" r="150" fill="#9dd45c" opacity=".06"/><circle cx="80" cy="860" r="190" fill="#46c49b" opacity=".06"/>
+  <text x="58" y="66" class="white" font-size="18" font-weight="700" letter-spacing="3">SOIL MATES · IMPACT SNAPSHOT</text>
+  <text x="58" y="112" class="white" font-size="34" font-weight="700">Better information, closer to the farm</text>
+  <text x="58" y="145" class="muted" font-size="16">A product view of how Soil Mates is designed to support decisions across the food journey</text>
+
+  <!-- Sample market trend line chart -->
+  <rect x="48" y="180" width="690" height="380" rx="22" class="card"/>
+  <text x="78" y="220" class="white" font-size="20" font-weight="700">Market visibility</text>
+  <text x="78" y="246" class="muted" font-size="14">Sample wheat mandi series from the app · ₹ per quintal</text>
+  <g stroke="#527160" stroke-width="1" opacity=".55">
+    <path d="M110 300H700"/><path d="M110 355H700"/><path d="M110 410H700"/><path d="M110 465H700"/>
+  </g>
+  <g class="muted" font-size="12" text-anchor="end"><text x="101" y="304">2,200</text><text x="101" y="359">2,160</text><text x="101" y="414">2,120</text><text x="101" y="469">2,080</text></g>
+  <path d="M125 438 L215 424 L305 411 L395 397 L485 383 L575 369 L665 355" fill="none" stroke="#f3b85d" stroke-width="3" stroke-dasharray="8 7" class="draw"/>
+  <path d="M125 410 L215 397 L305 383 L395 369 L485 355 L575 342 L665 328" fill="none" stroke="url(#line)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="draw"/>
+  <g fill="#b6e56d" stroke="#18382c" stroke-width="3">
+    <circle cx="125" cy="410" r="6"/><circle cx="215" cy="397" r="6"/><circle cx="305" cy="383" r="6"/><circle cx="395" cy="369" r="6"/><circle cx="485" cy="355" r="6"/><circle cx="575" cy="342" r="6"/><circle cx="665" cy="328" r="7" class="pulse"/>
+  </g>
+  <g class="muted" font-size="12" text-anchor="middle"><text x="125" y="493">Mon</text><text x="215" y="493">Tue</text><text x="305" y="493">Wed</text><text x="395" y="493">Thu</text><text x="485" y="493">Fri</text><text x="575" y="493">Sat</text><text x="665" y="493">Today</text></g>
+  <path d="M84 528h24" stroke="#b6e56d" stroke-width="4" stroke-linecap="round"/><text x="116" y="533" class="label" font-size="13">Mandi rate</text>
+  <path d="M250 528h24" stroke="#f3b85d" stroke-width="3" stroke-dasharray="6 5"/><text x="282" y="533" class="label" font-size="13">APMC average</text>
+  <text x="475" y="533" class="muted" font-size="12">Illustrative app data · not live market quotes</text>
+
+  <!-- Impact wheel -->
+  <rect x="760" y="180" width="392" height="380" rx="22" class="card"/>
+  <text x="790" y="220" class="white" font-size="20" font-weight="700">Four ways it can help</text>
+  <text x="790" y="246" class="muted" font-size="14">Connected capabilities · no outcome score implied</text>
+  <g transform="translate(956 397)" fill="none" stroke-width="34">
+    <circle r="82" stroke="#294b38"/>
+    <circle r="82" stroke="#a8d968" stroke-dasharray="112 403" transform="rotate(-90)" class="pulse"/>
+    <circle r="82" stroke="#4dbd91" stroke-dasharray="112 403" stroke-dashoffset="-123" transform="rotate(-90)"/>
+    <circle r="82" stroke="#f0b85f" stroke-dasharray="112 403" stroke-dashoffset="-246" transform="rotate(-90)"/>
+    <circle r="82" stroke="#80b6b0" stroke-dasharray="112 403" stroke-dashoffset="-369" transform="rotate(-90)"/>
+  </g>
+  <text x="956" y="390" text-anchor="middle" class="white" font-size="17" font-weight="700">SOIL</text><text x="956" y="414" text-anchor="middle" class="white" font-size="17" font-weight="700">MATES</text>
+  <g font-size="13" class="label">
+    <circle cx="795" cy="510" r="5" fill="#a8d968"/><text x="808" y="515">Crop care</text>
+    <circle cx="900" cy="510" r="5" fill="#4dbd91"/><text x="913" y="515">Price clarity</text>
+    <circle cx="1020" cy="510" r="5" fill="#f0b85f"/><text x="1033" y="515">Market access</text>
+    <circle cx="795" cy="536" r="5" fill="#80b6b0"/><text x="808" y="541">Traceability</text>
+  </g>
+
+  <!-- Pathway diagram -->
+  <rect x="48" y="584" width="1104" height="278" rx="22" class="card"/>
+  <text x="78" y="625" class="white" font-size="20" font-weight="700">From app features to intended outcomes</text>
+  <text x="78" y="651" class="muted" font-size="14">The project creates tools for these steps; real-world impact needs field use and measurement.</text>
+  <g>
+    <rect x="78" y="688" width="230" height="128" rx="16" fill="#234634" stroke="#547952"/>
+    <circle cx="110" cy="720" r="16" fill="#a8d968"/><text x="110" y="726" text-anchor="middle" fill="#163326" font-size="15" font-weight="700">1</text>
+    <text x="138" y="726" class="white" font-size="16" font-weight="700">Understand</text>
+    <text x="98" y="765" class="label" font-size="14">AI crop diagnosis</text><text x="98" y="790" class="muted" font-size="13">Spot issues and explore care</text>
+    <rect x="350" y="688" width="230" height="128" rx="16" fill="#234634" stroke="#547952"/>
+    <circle cx="382" cy="720" r="16" fill="#4dbd91"/><text x="382" y="726" text-anchor="middle" fill="#163326" font-size="15" font-weight="700">2</text>
+    <text x="410" y="726" class="white" font-size="16" font-weight="700">Compare</text>
+    <text x="370" y="765" class="label" font-size="14">Mandi price trends</text><text x="370" y="790" class="muted" font-size="13">See rates before deciding</text>
+    <rect x="622" y="688" width="230" height="128" rx="16" fill="#234634" stroke="#547952"/>
+    <circle cx="654" cy="720" r="16" fill="#f0b85f"/><text x="654" y="726" text-anchor="middle" fill="#163326" font-size="15" font-weight="700">3</text>
+    <text x="682" y="726" class="white" font-size="16" font-weight="700">Connect</text>
+    <text x="642" y="765" class="label" font-size="14">Direct marketplace</text><text x="642" y="790" class="muted" font-size="13">Bring growers and buyers closer</text>
+    <rect x="894" y="688" width="230" height="128" rx="16" fill="#234634" stroke="#547952"/>
+    <circle cx="926" cy="720" r="16" fill="#80b6b0"/><text x="926" y="726" text-anchor="middle" fill="#163326" font-size="15" font-weight="700">4</text>
+    <text x="954" y="726" class="white" font-size="16" font-weight="700">Verify</text>
+    <text x="914" y="765" class="label" font-size="14">Batch traceability</text><text x="914" y="790" class="muted" font-size="13">Follow produce through delivery</text>
+    <path d="M310 752h32 M582 752h32 M854 752h32" stroke="#b6e56d" stroke-width="3" stroke-linecap="round"/>
+    <path d="M334 744l8 8-8 8 M606 744l8 8-8 8 M878 744l8 8-8 8" fill="none" stroke="#b6e56d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="325" cy="752" r="4" fill="#b6e56d" class="pulse"/><circle cx="597" cy="752" r="4" fill="#b6e56d" class="pulse"/><circle cx="869" cy="752" r="4" fill="#b6e56d" class="pulse"/>
+  </g>
+  <text x="78" y="844" class="muted" font-size="12">Demo trend values are seeded in the app. Soil Mates does not yet report measured farmer income, crop-loss, or adoption outcomes.</text>
+</svg>
