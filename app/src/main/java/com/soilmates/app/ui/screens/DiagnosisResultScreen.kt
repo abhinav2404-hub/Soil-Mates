@@ -207,10 +207,10 @@ fun DiagnosisResultScreen(
                                     containerColor = if (playingHindiAudio) ForestGreen else Color.White,
                                     contentColor = if (playingHindiAudio) Color.White else ForestGreen
                                 ),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(32.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text(if (playingHindiAudio) "हिन्दी ⏸" else "हिन्दी ▶", fontSize = 11.sp)
+                                Text(if (playingHindiAudio) "हिन्दी ⏸" else "हिन्दी ▶", fontSize = 12.sp)
                             }
 
                             FilledTonalButton(
@@ -223,10 +223,10 @@ fun DiagnosisResultScreen(
                                     containerColor = if (playingEnglishAudio) ForestGreen else Color.White,
                                     contentColor = if (playingEnglishAudio) Color.White else ForestGreen
                                 ),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(32.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text(if (playingEnglishAudio) "EN ⏸" else "EN ▶", fontSize = 11.sp)
+                                Text(if (playingEnglishAudio) "EN ⏸" else "EN ▶", fontSize = 12.sp)
                             }
                         }
                     }
@@ -348,7 +348,7 @@ fun DiagnosisResultScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("btn_order_remedy_medicine")
                     ) {
                         Icon(

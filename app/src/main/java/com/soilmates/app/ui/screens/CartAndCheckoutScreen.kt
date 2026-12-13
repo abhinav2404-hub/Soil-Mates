@@ -2,10 +2,13 @@ package com.soilmates.app.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -147,23 +150,23 @@ fun CartAndCheckoutScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilledTonalIconButton(
                                 onClick = { onUpdateQuantity(item.produce.id, -1) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(18.dp))
                             }
 
                             Text(
                                 text = "${item.quantity}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp)
                             )
 
                             FilledTonalIconButton(
                                 onClick = { onUpdateQuantity(item.produce.id, 1) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -269,7 +272,7 @@ fun CartAndCheckoutScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .heightIn(min = 50.dp)
                         .testTag("btn_checkout_place_order")
                 ) {
                     Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -289,13 +292,19 @@ fun CartAndCheckoutScreen(
             onDismissRequest = { showPaymentDialog = false },
             title = { Text("Select Payment Method", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf("UPI (GPay / PhonePe)", "Cash on Delivery", "Escrow Direct Handover", "Net Banking").forEach { method ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = if (selectedPaymentMethod == method) LeafPale else Color.Transparent,
                             border = ButtonDefaults.outlinedButtonBorder,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { selectedPaymentMethod = method }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -320,13 +329,14 @@ fun CartAndCheckoutScreen(
                         showPaymentDialog = false
                         onCheckout(selectedPaymentMethod, deliveryAddress)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
+                    colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Confirm & Place Order")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPaymentDialog = false }) {
+                TextButton(onClick = { showPaymentDialog = false }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Cancel")
                 }
             }

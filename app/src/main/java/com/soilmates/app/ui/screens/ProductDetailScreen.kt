@@ -101,7 +101,8 @@ fun ProductDetailScreen(
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = FontWeight.Bold,
                             color = ForestGreen
-                        )
+                        ),
+                        modifier = Modifier.weight(1f)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Star, contentDescription = null, tint = HarvestGold, modifier = Modifier.size(18.dp))
@@ -285,7 +286,7 @@ fun ProductDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilledTonalIconButton(
                                 onClick = { if (quantity > 1) quantity-- },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(Icons.Default.Remove, contentDescription = "Decrease")
                             }
@@ -294,12 +295,12 @@ fun ProductDetailScreen(
                                 text = "$quantity ${produce.unit}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
-                                modifier = Modifier.padding(horizontal = 12.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp)
                             )
 
                             FilledTonalIconButton(
                                 onClick = { quantity++ },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = "Increase")
                             }
@@ -317,7 +318,7 @@ fun ProductDetailScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("btn_add_to_cart_detail")
                     ) {
                         Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))

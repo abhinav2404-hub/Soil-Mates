@@ -2,10 +2,13 @@ package com.soilmates.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -41,7 +44,9 @@ fun AddProduceDialog(
         title = { Text("List Fresh Harvest Batch", fontWeight = FontWeight.Bold, color = ForestGreen) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
@@ -101,13 +106,13 @@ fun AddProduceDialog(
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
-                modifier = Modifier.testTag("btn_submit_produce")
+                modifier = Modifier.heightIn(min = 48.dp).testTag("btn_submit_produce")
             ) {
                 Text("Publish Harvest")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
         }
     )
 }
@@ -149,11 +154,18 @@ fun YieldCalculatorDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Select Crop Variety:", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf("Wheat (Sharbati)", "Tomato (Hybrid)", "Soybean (Yellow)").forEach { crop ->
                         FilterChip(
                             selected = selectedCrop == crop,
@@ -175,7 +187,7 @@ fun YieldCalculatorDialog(
                 Button(
                     onClick = { calculate() },
                     colors = ButtonDefaults.buttonColors(containerColor = LeafGreen),
-                    modifier = Modifier.fillMaxWidth().testTag("btn_run_yield_calc")
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_run_yield_calc")
                 ) {
                     Text("Calculate Potential Harvest")
                 }
@@ -198,7 +210,7 @@ fun YieldCalculatorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
         }
     )
 }
@@ -226,6 +238,7 @@ fun LanguageDialog(
                         color = if (isSelected) LeafPale else Color.Transparent,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable { onSelectLanguage(lang) }
                             .padding(vertical = 2.dp)
                             .testTag("lang_option_${lang.code}")
@@ -250,7 +263,7 @@ fun LanguageDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done") }
         }
     )
 }
@@ -270,6 +283,7 @@ fun TraceabilitySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .navigationBarsPadding()
         ) {
@@ -308,7 +322,9 @@ fun TraceabilitySheet(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
             ) {
                 Text("Close Verification Certificate")
             }

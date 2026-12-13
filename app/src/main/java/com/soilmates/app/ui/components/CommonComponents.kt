@@ -425,7 +425,7 @@ fun ProduceCard(
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .height(36.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("btn_add_cart_${produce.id}")
                     ) {
                         Icon(

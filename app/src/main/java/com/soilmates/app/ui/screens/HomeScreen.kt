@@ -245,7 +245,9 @@ fun HomeScreen(
                         fontSize = 12.sp,
                         color = LeafGreen,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { onNavigate(AppScreen.MARKET) }
+                        modifier = Modifier
+                            .clickable { onNavigate(AppScreen.MARKET) }
+                            .padding(horizontal = 8.dp, vertical = 12.dp)
                     )
                 }
 

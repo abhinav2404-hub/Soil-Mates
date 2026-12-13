@@ -142,7 +142,7 @@ fun FarmerHubScreen(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("btn_list_harvest")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -158,7 +158,7 @@ fun FarmerHubScreen(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("btn_yield_calculator")
                 ) {
                     Text("🌾 Predict Yield", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -311,7 +311,7 @@ fun FarmerHubScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(48.dp)
+                                            .heightIn(min = 52.dp)
                                             .testTag("otp_input_${dispatch.id}")
                                     )
                                     Button(
@@ -321,7 +321,7 @@ fun FarmerHubScreen(
                                             containerColor = ForestGreen
                                         ),
                                         modifier = Modifier
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("btn_verify_otp_${dispatch.id}")
                                     ) {
                                         Text("Confirm Handover", fontSize = 11.sp, fontWeight = FontWeight.Bold)

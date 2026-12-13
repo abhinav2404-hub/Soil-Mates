@@ -120,6 +120,7 @@ fun ProfileScreen(
                             border = if (isSelected) ButtonDefaults.outlinedButtonBorder else null,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clickable { onRoleSelect(role) }
                                 .padding(vertical = 2.dp)
                                 .testTag("select_role_${role.name.lowercase()}")
@@ -165,6 +166,7 @@ fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 56.dp)
                     .clickable(onClick = onOpenLanguageDialog)
                     .testTag("profile_language_item")
             ) {
